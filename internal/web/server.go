@@ -28,6 +28,7 @@ func New(g *game.Game, static fs.FS) http.Handler {
 	mux.HandleFunc("POST /api/levels/{id}/verify", s.verify)
 	mux.HandleFunc("POST /api/levels/{id}/flag", s.flag)
 	mux.HandleFunc("POST /api/levels/{id}/hints/{n}", s.hint)
+	mux.HandleFunc("POST /api/levels/{id}/course/{lesson}", s.completeLesson)
 	mux.HandleFunc("POST /api/stop", s.stop)
 	mux.Handle("GET /", http.FileServerFS(static))
 	return sameOrigin(mux)
@@ -46,22 +47,36 @@ func sameOrigin(next http.Handler) http.Handler {
 }
 
 type levelSummary struct {
-	ID       string                                `json:"id"`
-	Title    string                                `json:"title"`
-	Tier     int                                   `json:"tier"`
-	Summary  string                                `json:"summary"`
-	Roles    map[level.RoleName]string             `json:"roles"` // role -> status
-	Progress map[level.RoleName]*game.RoleProgress `json:"progress"`
+	ID          string                                `json:"id"`
+	Title       string                                `json:"title"`
+	Tier        int                                   `json:"tier"`
+	Summary     string                                `json:"summary"`
+	Roles       map[level.RoleName]string             `json:"roles"`  // role -> status
+	Points      map[level.RoleName]int                `json:"points"` // role -> max points
+	Progress    map[level.RoleName]*game.RoleProgress `json:"progress"`
+	CourseTotal int                                   `json:"courseTotal,omitempty"`
+	CourseDone  int                                   `json:"courseDone,omitempty"`
 }
 
 func (s *Server) listLevels(w http.ResponseWriter, r *http.Request) {
 	var out []levelSummary
 	for _, lv := range s.g.Levels() {
 		roles := map[level.RoleName]string{}
+		points := map[level.RoleName]int{}
 		for name, role := range lv.Roles {
 			roles[name] = role.Status
+			points[name] = role.Points
 		}
-		out = append(out, levelSummary{lv.ID, lv.Title, lv.Tier, lv.Summary, roles, s.g.Progress(lv.ID)})
+		var cTotal, cDone int
+		if lv.Course != nil {
+			cTotal = len(lv.Course.Lessons)
+			cDone = len(s.g.LessonsDone(lv.ID))
+		}
+		out = append(out, levelSummary{
+			ID: lv.ID, Title: lv.Title, Tier: lv.Tier, Summary: lv.Summary,
+			Roles: roles, Points: points, Progress: s.g.Progress(lv.ID),
+			CourseTotal: cTotal, CourseDone: cDone,
+		})
 	}
 	writeJSON(w, map[string]any{"levels": out, "active": publicInstance(s.g.Active(), nil)})
 }
@@ -89,6 +104,22 @@ type flagInfo struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Points int    `json:"points"`
+}
+
+type courseView struct {
+	Title       string       `json:"title"`
+	Summary     string       `json:"summary"`
+	Lessons     []lessonView `json:"lessons"`
+	LessonsDone []string     `json:"lessonsDone"`
+}
+
+type lessonView struct {
+	ID      string      `json:"id"`
+	Title   string      `json:"title"`
+	Minutes int         `json:"minutes"`
+	Visual  string      `json:"visual,omitempty"`
+	Body    string      `json:"body"`
+	Quiz    *level.Quiz `json:"quiz,omitempty"`
 }
 
 func (s *Server) getLevel(w http.ResponseWriter, r *http.Request) {
@@ -133,9 +164,29 @@ func (s *Server) getLevel(w http.ResponseWriter, r *http.Request) {
 		}
 		roles[name] = d
 	}
+	var course *courseView
+	if lv.Course != nil {
+		cv := &courseView{
+			Title:       lv.Course.Title,
+			Summary:     lv.Course.Summary,
+			LessonsDone: s.g.LessonsDone(lv.ID),
+		}
+		for _, ls := range lv.Course.Lessons {
+			body, err := lv.ReadText(ls.Body)
+			if err != nil {
+				writeErr(w, err)
+				return
+			}
+			cv.Lessons = append(cv.Lessons, lessonView{
+				ID: ls.ID, Title: ls.Title, Minutes: ls.Minutes,
+				Visual: ls.Visual, Body: body, Quiz: ls.Quiz,
+			})
+		}
+		course = cv
+	}
 	writeJSON(w, map[string]any{
 		"id": lv.ID, "title": lv.Title, "tier": lv.Tier, "summary": lv.Summary,
-		"roles": roles, "active": publicInstance(s.g.Active(), lv),
+		"roles": roles, "course": course, "active": publicInstance(s.g.Active(), lv),
 	})
 }
 
@@ -235,6 +286,15 @@ func (s *Server) hint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]string{"hint": text})
+}
+
+func (s *Server) completeLesson(w http.ResponseWriter, r *http.Request) {
+	done, err := s.g.CompleteLesson(r.PathValue("id"), r.PathValue("lesson"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"lessonsDone": done})
 }
 
 func (s *Server) stop(w http.ResponseWriter, r *http.Request) {

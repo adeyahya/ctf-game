@@ -1,15 +1,64 @@
 // Blue Room UI. No framework: a hash router, a few render functions, and the API.
+import { renderVisual, handleVisualAction } from "./course.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
-const ROLE_LABEL = { defender: "Defender", attacker: "Attacker" };
-const ROLE_ICON = { defender: "i-shield", attacker: "i-target" };
+const ROLE_LABEL = { learn: "Learn", defender: "Defender", attacker: "Attacker" };
+const ROLE_ICON = { learn: "i-book", defender: "i-shield", attacker: "i-target" };
 const ROLE_ORDER = ["defender", "attacker"];
+
+const TIER_NAME = {
+  0: "Tier 0 · Basics",
+  1: "Tier 1 · Access & Sudo",
+  2: "Tier 2 · Network & Firewall",
+  3: "Tier 3 · Incident Response",
+  4: "Tier 4 · Web & TLS",
+};
+
+// Planned campaign missions (from ROADMAP.md O3). Automatically replaced if a
+// real level with the same id exists in levels/.
+const UPCOMING_LEVELS = [
+  {
+    id: "first-login", code: "00", tier: 0, title: "First Login & Logs",
+    summary: "Navigate a Linux host, inspect users and permissions, and read system logs.",
+    skills: ["ssh", "ls -la", "journalctl", "grep"],
+  },
+  {
+    id: "stray-listener", code: "02", tier: 2, title: "The Stray Listener",
+    summary: "Find an internal service accidentally bound to 0.0.0.0 and restrict it to localhost.",
+    skills: ["ss -tlnp", "systemd", "127.0.0.1 binding"],
+  },
+  {
+    id: "packet-gate", code: "03", tier: 2, title: "Packet Gate (nftables)",
+    summary: "Write default-deny firewall rules without dropping active SSH or app traffic.",
+    skills: ["nftables", "stateful rules", "egress control"],
+  },
+  {
+    id: "ghost-cron", code: "04", tier: 3, title: "Persistence Hunt",
+    summary: "Track down and evict hidden backdoors across cron, systemd, SSH keys and UID 0 accounts.",
+    skills: ["crontab", "authorized_keys", "/etc/passwd", "process audit"],
+  },
+  {
+    id: "breach-timeline", code: "05", tier: 3, title: "Auth Log Forensics",
+    summary: "Reconstruct how an intruder entered the server by analyzing auth logs and shell history.",
+    skills: ["auth.log", "timeline", "IOC extraction"],
+  },
+  {
+    id: "leaked-env", code: "06", tier: 4, title: "Exposed .git & .env",
+    summary: "Stop nginx from serving repository metadata and secrets, and lock down TLS headers.",
+    skills: ["nginx", "security headers", "TLS"],
+  },
+];
 
 const ui = {
   levels: [],
+  active: null,       // currently running instance from /api/levels
   level: null,        // full detail of the open level
-  role: "defender",   // tab being viewed
+  view: "level",      // "level", "map", or "locked"
+  lockedLevel: null,  // upcoming mission being previewed
+  role: "defender",   // tab being viewed ("learn", "defender", or "attacker")
+  lessonIdx: 0,       // active lesson index inside the Learn tab
+  quizPick: {},       // lessonId -> picked option index
   busy: false,
   verdict: null,      // last defender verification
   notice: null,       // { kind, text }
@@ -81,23 +130,92 @@ function markdown(src) {
 
 // ---------- Rendering -------------------------------------------------------
 
-const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
+const icon = (id, cls = "icon") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+
+function campaignEntries() {
+  const realIds = new Set(ui.levels.map((l) => l.id));
+  const real = ui.levels.map((lv, i) => ({
+    ...lv,
+    code: String(i + 1).padStart(2, "0"),
+    locked: false,
+  }));
+  const upcoming = UPCOMING_LEVELS.filter((u) => !realIds.has(u.id)).map((u) => ({
+    ...u,
+    locked: true,
+  }));
+  return [...real, ...upcoming].sort((a, b) => a.tier - b.tier || a.code.localeCompare(b.code));
+}
+
+function scoreTotals() {
+  let earned = 0;
+  let possible = 0;
+  let cleared = 0;
+  let totalRoles = 0;
+  for (const lv of ui.levels) {
+    for (const r of ROLE_ORDER) {
+      if (!lv.roles?.[r]) continue;
+      totalRoles++;
+      possible += lv.points?.[r] || 0;
+      const p = lv.progress?.[r];
+      if (p) {
+        earned += p.score || 0;
+        if (p.completed) cleared++;
+      }
+    }
+  }
+  return { earned, possible, cleared, totalRoles };
+}
 
 function renderNav() {
   const current = location.hash.replace("#/", "");
+  const entries = campaignEntries();
+  const { earned, possible, cleared, totalRoles } = scoreTotals();
+  const live = ui.active;
+
   const byTier = new Map();
-  for (const lv of ui.levels) {
-    if (!byTier.has(lv.tier)) byTier.set(lv.tier, []);
-    byTier.get(lv.tier).push(lv);
+  for (const item of entries) {
+    if (!byTier.has(item.tier)) byTier.set(item.tier, []);
+    byTier.get(item.tier).push(item);
   }
-  let html = "";
-  for (const [tier, levels] of byTier) {
-    html += `<p class="tier-label">Tier ${tier}</p><ul class="level-list">`;
-    for (const lv of levels) {
-      const done = ROLE_ORDER.filter((r) => lv.progress?.[r]?.completed).map((r) => ROLE_LABEL[r]);
-      html += `<li><a class="level-link" href="#/${lv.id}" ${lv.id === current ? 'aria-current="page"' : ""}>
+
+  let html = `
+    <div class="hud" aria-label="Player status">
+      <div class="hud-stats">
+        <span class="hud-score">${earned} / ${possible} pts</span>
+        <span class="hud-meta">${cleared}/${totalRoles} cleared</span>
+      </div>
+      <div class="hud-status">
+        <span class="hud-dot ${live ? "is-live" : ""}"></span>
+        <span>${live ? `Live: ${escapeHTML(live.levelId)} (${ROLE_LABEL[live.role]})` : "No lab running"}</span>
+      </div>
+    </div>
+    <a class="nav-map-link" href="#/map" ${current === "map" ? 'aria-current="page"' : ""}>
+      <span class="nav-map-left">${icon("i-grid")}Campaign Map</span>
+      <span class="hud-meta">${ui.levels.length}/${entries.length}</span>
+    </a>`;
+
+  for (const [tier, items] of byTier) {
+    const label = TIER_NAME[tier] || `Tier ${tier}`;
+    html += `<p class="tier-label"><span>${escapeHTML(label)}</span></p><ul class="level-list">`;
+    for (const lv of items) {
+      const href = lv.locked ? `#/locked/${lv.id}` : `#/${lv.id}`;
+      const isCur = lv.locked ? current === `locked/${lv.id}` : current === lv.id;
+      let pips = "";
+      if (lv.locked) {
+        pips = icon("i-lock", "pip is-lock");
+      } else {
+        const defDone = Boolean(lv.progress?.defender?.completed);
+        const atkDone = Boolean(lv.progress?.attacker?.completed);
+        const lrnDone = lv.courseTotal > 0 && lv.courseDone >= lv.courseTotal;
+        pips = `
+          ${lv.courseTotal ? icon("i-book", `pip ${lrnDone ? "is-lrn" : ""}`) : ""}
+          ${lv.roles?.defender ? icon("i-shield", `pip ${defDone ? "is-def" : ""}`) : ""}
+          ${lv.roles?.attacker ? icon("i-target", `pip ${atkDone ? "is-atk" : ""}`) : ""}`;
+      }
+      html += `<li><a class="level-link ${lv.locked ? "is-locked" : ""}" href="${href}" ${isCur ? 'aria-current="page"' : ""}>
+        <span class="level-num">${escapeHTML(lv.code)}</span>
         <span class="level-link-title">${escapeHTML(lv.title)}</span>
-        <span class="level-link-meta">${done.length ? `Done: ${done.join(", ")}` : "Not started"}</span>
+        <span class="level-pips" aria-hidden="true">${pips}</span>
       </a></li>`;
     }
     html += "</ul>";
@@ -105,40 +223,241 @@ function renderNav() {
   $("#level-nav").innerHTML = html;
 }
 
+function renderCampaignMap() {
+  const entries = campaignEntries();
+  const { earned, possible, cleared, totalRoles } = scoreTotals();
+  const byTier = new Map();
+  for (const item of entries) {
+    if (!byTier.has(item.tier)) byTier.set(item.tier, []);
+    byTier.get(item.tier).push(item);
+  }
+
+  let sections = "";
+  for (const [tier, items] of byTier) {
+    const label = TIER_NAME[tier] || `Tier ${tier}`;
+    const cards = items.map((lv) => {
+      const href = lv.locked ? `#/locked/${lv.id}` : `#/${lv.id}`;
+      const foot = lv.locked
+        ? (lv.skills || []).map((s) => `<span class="badge">${escapeHTML(s)}</span>`).join("")
+        : `
+          ${lv.courseTotal ? `<span class="badge ${(lv.courseDone || 0) >= lv.courseTotal ? "badge-done" : "badge-learn"}">Learn ${lv.courseDone || 0}/${lv.courseTotal}</span>` : ""}
+          ${lv.roles?.defender ? `<span class="badge ${lv.progress?.defender?.completed ? "badge-done" : ""}">Defender ${lv.progress?.defender?.score || 0}/${lv.points?.defender || 0}</span>` : ""}
+          ${lv.roles?.attacker ? `<span class="badge ${lv.progress?.attacker?.completed ? "badge-done" : ""}">Attacker ${lv.progress?.attacker?.score || 0}/${lv.points?.attacker || 0}</span>` : ""}`;
+      return `<a class="mission-card ${lv.locked ? "is-locked" : ""}" href="${href}">
+        <div>
+          <div class="mission-card-top">
+            <span class="eyebrow">Mission ${escapeHTML(lv.code)}</span>
+            ${lv.locked ? `<span class="badge">${icon("i-lock", "pip is-lock")} Planned</span>` : `<span class="badge badge-done">Playable</span>`}
+          </div>
+          <h3>${escapeHTML(lv.title)}</h3>
+          <p>${escapeHTML(lv.summary)}</p>
+        </div>
+        <div class="mission-card-foot">${foot}</div>
+      </a>`;
+    }).join("");
+    sections += `<section class="campaign-tier">
+      <div class="campaign-tier-head"><h2>${escapeHTML(label)}</h2></div>
+      <div class="campaign-grid">${cards}</div>
+    </section>`;
+  }
+
+  $("#main").innerHTML = `
+    <header class="level-head">
+      <div class="level-head-main">
+        <span class="eyebrow">Operations · ${ui.levels.length} playable · ${entries.length} total planned</span>
+        <h1>Campaign Map</h1>
+        <p>Every level is a real Docker Linux lab playable from both Defender and Attacker sides.</p>
+      </div>
+      <div class="level-head-badges">
+        <span class="badge badge-learn">${earned} / ${possible} pts</span>
+        <span class="badge ${cleared === totalRoles && totalRoles > 0 ? "badge-done" : ""}">${cleared}/${totalRoles} roles cleared</span>
+      </div>
+    </header>
+    ${sections}`;
+}
+
+function renderLockedLevel(item) {
+  const firstPlayable = ui.levels[0];
+  $("#main").innerHTML = `
+    <header class="level-head">
+      <div class="level-head-main">
+        <span class="eyebrow">${escapeHTML(TIER_NAME[item.tier] || `Tier ${item.tier}`)} · Mission ${escapeHTML(item.code)}</span>
+        <h1>${escapeHTML(item.title)}</h1>
+        <p>${escapeHTML(item.summary)}</p>
+      </div>
+      <div class="level-head-badges">
+        <span class="badge badge-draft">Coming soon</span>
+      </div>
+    </header>
+    <section class="dossier-card">
+      <p class="muted">This mission is on the Blue Room campaign roadmap and isn't built yet. Each level ships as a standalone Docker environment with symmetric Defender and Attacker paths.</p>
+      <div>
+        <span class="field-label">Skills covered</span>
+        <div class="skill-tags">${(item.skills || []).map((s) => `<span class="badge badge-learn">${escapeHTML(s)}</span>`).join("")}</div>
+      </div>
+      <div class="actions">
+        ${firstPlayable ? `<a class="btn btn-primary" href="#/${escapeHTML(firstPlayable.id)}">Play ${escapeHTML(firstPlayable.title)}</a>` : ""}
+        <a class="btn" href="#/map">Back to Campaign Map</a>
+      </div>
+    </section>`;
+}
+
 function renderLevel() {
+  if (ui.view === "map") { renderCampaignMap(); return; }
+  if (ui.view === "locked" && ui.lockedLevel) { renderLockedLevel(ui.lockedLevel); return; }
+
   const lv = ui.level;
   const main = $("#main");
   if (!lv) { main.innerHTML = `<p class="empty">Pick a level.</p>`; return; }
 
   const roles = ROLE_ORDER.filter((r) => lv.roles[r]);
-  if (!lv.roles[ui.role]) ui.role = roles[0];
-  const role = lv.roles[ui.role];
+  const hasCourse = Boolean(lv.course?.lessons?.length);
+  if (ui.role === "learn" && !hasCourse) ui.role = roles[0];
+  if (ui.role !== "learn" && !lv.roles[ui.role]) ui.role = roles[0];
 
-  const tabs = roles.map((r) => {
+  const tabsList = [];
+  if (hasCourse) {
+    const total = lv.course.lessons.length;
+    const done = (lv.course.lessonsDone || []).length;
+    const badge = done >= total
+      ? '<span class="badge badge-done">Done</span>'
+      : done > 0
+        ? `<span class="badge badge-learn">${done}/${total}</span>`
+        : '<span class="badge badge-learn">Optional</span>';
+    tabsList.push(`<button class="role-tab" role="tab" type="button" data-role="learn" data-tab="learn"
+      aria-selected="${ui.role === "learn"}">${icon("i-book")}Learn ${badge}</button>`);
+  }
+  for (const r of roles) {
     const p = lv.roles[r].progress;
-    return `<button class="role-tab" role="tab" type="button" data-role="${r}" data-tab="${r}"
+    tabsList.push(`<button class="role-tab" role="tab" type="button" data-role="${r}" data-tab="${r}"
       aria-selected="${r === ui.role}">${icon(ROLE_ICON[r])}${ROLE_LABEL[r]}
       ${lv.roles[r].status === "draft" ? '<span class="badge badge-draft">Draft</span>' : ""}
-      ${p?.completed ? '<span class="badge badge-done">Done</span>' : ""}</button>`;
-  }).join("");
+      ${p?.completed ? '<span class="badge badge-done">Done</span>' : ""}</button>`);
+  }
+
+  let bodyHTML = "";
+  if (ui.role === "learn") {
+    bodyHTML = renderCourse(lv);
+  } else {
+    const role = lv.roles[ui.role];
+    const showPrimerBanner = hasCourse && (lv.course.lessonsDone || []).length < lv.course.lessons.length;
+    const totalMins = hasCourse ? lv.course.lessons.reduce((a, l) => a + (l.minutes || 1), 0) : 0;
+    const primerBanner = showPrimerBanner
+      ? `<div class="primer-banner">
+          <p><strong>New here?</strong> Try the optional ${totalMins}-min interactive primer first.</p>
+          <button class="btn btn-sm" type="button" data-tab="learn">${icon("i-book")}Learn primer</button>
+        </div>`
+      : "";
+    bodyHTML = `<div class="level-body">
+      <div>
+        ${primerBanner}
+        <article class="prose">${markdown(role.briefing)}</article>
+        ${renderHints(role)}
+        ${role.debrief ? `<section class="section"><h2 class="section-title">Debrief</h2><div class="debrief prose">${markdown(role.debrief)}</div></section>` : ""}
+      </div>
+      <aside class="panel" aria-label="Session">${renderPanel(lv, role)}</aside>
+    </div>`;
+  }
+
+  const earned = roles.reduce((sum, r) => sum + (lv.roles[r].progress?.score || 0), 0);
+  const possible = roles.reduce((sum, r) => sum + (lv.roles[r].points || 0), 0);
+  const lvIdx = ui.levels.findIndex((x) => x.id === lv.id);
+  const code = String(lvIdx >= 0 ? lvIdx + 1 : 1).padStart(2, "0");
 
   main.innerHTML = `
     <header class="level-head">
-      <span class="eyebrow">Tier ${lv.tier} · ${escapeHTML(lv.id)}</span>
-      <h1>${escapeHTML(lv.title)}</h1>
-      <p>${escapeHTML(lv.summary)}</p>
+      <div class="level-head-main">
+        <span class="eyebrow">Tier ${lv.tier} · Mission ${code} · ${escapeHTML(lv.id)}</span>
+        <h1>${escapeHTML(lv.title)}</h1>
+        <p>${escapeHTML(lv.summary)}</p>
+      </div>
+      <div class="level-head-badges">
+        <span class="badge ${earned >= possible && possible > 0 ? "badge-done" : ""}">${earned} / ${possible} pts</span>
+      </div>
     </header>
     <div data-role="${ui.role}">
-      <div class="role-tabs" role="tablist" aria-label="Play as">${tabs}</div>
-      <div class="level-body">
-        <div>
-          <article class="prose">${markdown(role.briefing)}</article>
-          ${renderHints(role)}
-          ${role.debrief ? `<section class="section"><h2 class="section-title">Debrief</h2><div class="debrief prose">${markdown(role.debrief)}</div></section>` : ""}
-        </div>
-        <aside class="panel" aria-label="Session">${renderPanel(lv, role)}</aside>
-      </div>
+      <div class="role-tabs" role="tablist" aria-label="Mode">${tabsList.join("")}</div>
+      ${bodyHTML}
     </div>`;
+}
+
+function renderCourse(lv) {
+  const c = lv.course;
+  const lessons = c.lessons;
+  if (ui.lessonIdx < 0 || ui.lessonIdx >= lessons.length) ui.lessonIdx = 0;
+  const lesson = lessons[ui.lessonIdx];
+  const doneSet = new Set(c.lessonsDone || []);
+  const isDone = doneSet.has(lesson.id);
+  const totalMins = lessons.reduce((a, l) => a + (l.minutes || 1), 0);
+
+  const outline = lessons.map((l, idx) => {
+    const done = doneSet.has(l.id);
+    return `<li><button class="lesson-btn ${done ? "is-done" : ""}" type="button" data-lesson="${idx}"
+      ${idx === ui.lessonIdx ? 'aria-current="step"' : ""}>
+      ${icon(done ? "i-check" : "i-dot")}
+      <span>${escapeHTML(l.title)}</span>
+      <span class="lesson-mins">${l.minutes || 1}m</span>
+    </button></li>`;
+  }).join("");
+
+  let quizHTML = "";
+  if (lesson.quiz) {
+    const picked = ui.quizPick[lesson.id];
+    const answered = picked !== undefined;
+    const correct = answered && picked === lesson.quiz.answer;
+    const opts = lesson.quiz.options.map((opt, idx) => {
+      const cls = !answered ? "" : idx === lesson.quiz.answer ? "is-right" : idx === picked ? "is-wrong" : "";
+      return `<button class="quiz-opt ${cls}" type="button" data-quiz-lesson="${escapeHTML(lesson.id)}" data-quiz-opt="${idx}">
+        ${escapeHTML(opt)}
+      </button>`;
+    }).join("");
+    quizHTML = `<section class="quiz-box" aria-label="Quick check">
+      <span class="field-label">Quick check (optional)</span>
+      <p class="quiz-q">${escapeHTML(lesson.quiz.question)}</p>
+      <div class="quiz-opts">${opts}</div>
+      ${answered ? `<p class="notice ${correct ? "notice-pass" : "notice-fail"}">${correct ? "Correct! " : "Not quite. "}${escapeHTML(lesson.quiz.explain)}</p>` : ""}
+    </section>`;
+  }
+
+  const isLast = ui.lessonIdx === lessons.length - 1;
+  const navHTML = `<div class="lesson-nav">
+    <div>
+      ${ui.lessonIdx > 0 ? `<button class="btn" type="button" data-lesson="${ui.lessonIdx - 1}">Previous</button>` : ""}
+    </div>
+    <div class="actions">
+      ${!isDone ? `<button class="btn" type="button" data-complete-lesson="${escapeHTML(lesson.id)}">Mark complete</button>` : ""}
+      ${!isLast
+        ? `<button class="btn btn-primary" type="button" data-lesson-next="${escapeHTML(lesson.id)}">Next lesson</button>`
+        : `<button class="btn btn-primary" type="button" data-tab="defender">${icon("i-shield")}Play Defender</button>
+           <button class="btn" type="button" data-tab="attacker">${icon("i-target")}Play Attacker</button>`}
+    </div>
+  </div>`;
+
+  return `<div class="level-body">
+    <div>
+      <div class="lesson-head">
+        <h2>${escapeHTML(lesson.title)}</h2>
+        <span class="badge ${isDone ? "badge-done" : "badge-learn"}">${isDone ? "Completed" : `~${lesson.minutes || 1} min`}</span>
+      </div>
+      ${lesson.visual ? renderVisual(lesson.visual) : ""}
+      <article class="prose">${markdown(lesson.body)}</article>
+      ${quizHTML}
+      ${navHTML}
+    </div>
+    <aside class="panel" aria-label="Course outline">
+      <h2 class="panel-title">${escapeHTML(c.title)}</h2>
+      <p class="muted">${escapeHTML(c.summary)}</p>
+      <div>
+        <span class="field-label">Progress · ${doneSet.size} of ${lessons.length} (~${totalMins} min total)</span>
+        <progress class="course-progress" value="${doneSet.size}" max="${lessons.length}"></progress>
+      </div>
+      <ul class="lesson-list">${outline}</ul>
+      <div class="actions">
+        <button class="btn btn-sm" type="button" data-tab="defender">${icon("i-shield")}Skip to Defender</button>
+        <button class="btn btn-sm" type="button" data-tab="attacker">${icon("i-target")}Skip to Attacker</button>
+      </div>
+    </aside>
+  </div>`;
 }
 
 function renderHints(role) {
@@ -228,22 +547,52 @@ function renderFlags(role) {
 async function loadLevels() {
   const data = await api("/api/levels");
   ui.levels = data.levels || [];
+  ui.active = data.active || null;
   renderNav();
 }
 
-async function openLevel(id) {
-  if (!id && ui.levels.length) { location.hash = `#/${ui.levels[0].id}`; return; }
+async function openLevel(route) {
+  if (!route && ui.levels.length) { location.hash = `#/${ui.levels[0].id}`; return; }
+  if (route === "map") {
+    ui.view = "map";
+    ui.lockedLevel = null;
+    renderNav();
+    renderLevel();
+    return;
+  }
+  if (route.startsWith("locked/")) {
+    const lid = route.slice("locked/".length);
+    ui.view = "locked";
+    ui.lockedLevel = UPCOMING_LEVELS.find((u) => u.id === lid) || null;
+    renderNav();
+    renderLevel();
+    return;
+  }
+  ui.view = "level";
+  ui.lockedLevel = null;
   try {
-    ui.level = await api(`/api/levels/${encodeURIComponent(id)}`);
+    ui.level = await api(`/api/levels/${encodeURIComponent(route)}`);
   } catch (e) {
     ui.level = null;
   }
   const a = ui.level?.active;
-  if (a && a.levelId === id) ui.role = a.role;
+  if (a && a.levelId === route) ui.role = a.role;
+  ui.lessonIdx = 0;
   ui.verdict = null;
   ui.notice = null;
   renderNav();
   renderLevel();
+}
+
+async function markLessonDone(lessonId) {
+  if (!ui.level?.course) return;
+  try {
+    const res = await api(`/api/levels/${encodeURIComponent(ui.level.id)}/course/${encodeURIComponent(lessonId)}`, { method: "POST" });
+    ui.level.course.lessonsDone = res.lessonsDone || [];
+    await loadLevels();
+  } catch {
+    // Non-blocking: keep UI responsive even if saving progress fails.
+  }
 }
 
 async function refresh() {
@@ -297,6 +646,32 @@ const actions = {
 };
 
 document.addEventListener("click", (e) => {
+  const viz = e.target.closest("[data-viz-action]");
+  if (viz && handleVisualAction(viz.dataset.vizAction, viz.dataset.val)) { renderLevel(); return; }
+  const quiz = e.target.closest("[data-quiz-opt]");
+  if (quiz) {
+    const lid = quiz.dataset.quizLesson;
+    const opt = Number(quiz.dataset.quizOpt);
+    ui.quizPick[lid] = opt;
+    const lesson = ui.level?.course?.lessons?.find((l) => l.id === lid);
+    if (lesson?.quiz && opt === lesson.quiz.answer) {
+      markLessonDone(lid).then(renderLevel);
+    }
+    renderLevel();
+    return;
+  }
+  const comp = e.target.closest("[data-complete-lesson]");
+  if (comp) { markLessonDone(comp.dataset.completeLesson).then(renderLevel); return; }
+  const next = e.target.closest("[data-lesson-next]");
+  if (next) {
+    markLessonDone(next.dataset.lessonNext).then(() => {
+      ui.lessonIdx = Math.min(ui.lessonIdx + 1, (ui.level?.course?.lessons?.length || 1) - 1);
+      renderLevel();
+    });
+    return;
+  }
+  const ls = e.target.closest("[data-lesson]");
+  if (ls) { ui.lessonIdx = Number(ls.dataset.lesson); renderLevel(); return; }
   const tab = e.target.closest("[data-tab]");
   if (tab) { ui.role = tab.dataset.tab; ui.verdict = null; ui.notice = null; renderLevel(); return; }
   const act = e.target.closest("[data-action]");
@@ -308,6 +683,15 @@ document.addEventListener("click", (e) => {
       ui.notice = { kind: "pass", text: "Copied." };
       renderLevel();
     });
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const viz = e.target.closest("g[data-viz-action]");
+  if (viz && handleVisualAction(viz.dataset.vizAction, viz.dataset.val)) {
+    e.preventDefault();
+    renderLevel();
   }
 });
 

@@ -27,9 +27,10 @@ type Player struct {
 	Progress map[string]*LevelProgress `json:"progress"` // by level id
 }
 
-// LevelProgress is one player's record for one level, per role.
+// LevelProgress is one player's record for one level, per role and course.
 type LevelProgress struct {
-	Roles map[level.RoleName]*RoleProgress `json:"roles"`
+	Roles       map[level.RoleName]*RoleProgress `json:"roles"`
+	LessonsDone []string                         `json:"lessonsDone,omitempty"`
 }
 
 // RoleProgress is what a player has done on one side of a level.
@@ -102,13 +103,21 @@ func (st *State) save(path string) error {
 	return os.Rename(tmp, path)
 }
 
-func (st *State) roleProgress(playerID, levelID string, role level.RoleName) *RoleProgress {
+func (st *State) levelProgress(playerID, levelID string) *LevelProgress {
 	p := st.Players[playerID]
 	lp := p.Progress[levelID]
 	if lp == nil {
 		lp = &LevelProgress{Roles: map[level.RoleName]*RoleProgress{}}
 		p.Progress[levelID] = lp
 	}
+	if lp.Roles == nil {
+		lp.Roles = map[level.RoleName]*RoleProgress{}
+	}
+	return lp
+}
+
+func (st *State) roleProgress(playerID, levelID string, role level.RoleName) *RoleProgress {
+	lp := st.levelProgress(playerID, levelID)
 	rp := lp.Roles[role]
 	if rp == nil {
 		rp = &RoleProgress{FlagsFound: []string{}}

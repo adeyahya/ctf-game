@@ -4,6 +4,63 @@ tier: 1
 summary: A rushed app server with SSH and sudo left wide open. Lock it down without breaking CI, or find your way in.
 compose: compose.yaml
 
+course:
+  title: "Primer: SSH, Linux permissions & sudo"
+  summary: "New to Linux hardening or pentesting? Walk through these 4 short interactive lessons first (~6 min total), or skip straight to Defender or Attacker."
+  lessons:
+    - id: lab-topology
+      title: "1. How the lab network works"
+      minutes: 1
+      visual: topology
+      body: text/course-1-topology.md
+      quiz:
+        question: "Why does Blue Room connect you with ssh -J jump@127.0.0.1:2201 instead of exposing target directly?"
+        options:
+          - "To keep the lab network internal (no internet egress) while letting you use your local SSH client"
+          - "Because Docker containers cannot run sshd on port 22"
+          - "To share the same password across every container"
+        answer: 0
+        explain: "Docker cannot publish host ports from an internal: true network. The locked-down jump container bridges 127.0.0.1 into the isolated lab network."
+    - id: ssh-auth
+      title: "2. SSH keys, passwords & drop-in configs"
+      minutes: 2
+      visual: ssh-config
+      body: text/course-2-ssh.md
+      quiz:
+        question: "You set PasswordAuthentication no in /etc/ssh/sshd_config, but sshd_config.d/00-legacy.conf still has PasswordAuthentication yes. What happens after reload?"
+        options:
+          - "PasswordAuthentication is disabled because sshd_config is the main file"
+          - "PasswordAuthentication stays enabled because OpenSSH uses the first matching setting it reads"
+          - "sshd refuses to start because of duplicate directives"
+        answer: 1
+        explain: "sshd_config includes sshd_config.d/*.conf near the top, and first-match wins. Always verify the effective config with sudo sshd -T."
+    - id: permissions
+      title: "3. Linux file permissions (644 vs 640 vs 600)"
+      minutes: 1
+      visual: chmod
+      body: text/course-3-permissions.md
+      quiz:
+        question: "A secrets file is owned by root:app. Which mode lets the app user read it while blocking deploy and other users?"
+        options:
+          - "644 (rw-r--r--)"
+          - "600 (rw-------)"
+          - "640 (rw-r-----)"
+        answer: 2
+        explain: "640 gives root read/write (6), group app read (4), and others no access (0). 600 would break the app; 644 leaks secrets to everyone."
+    - id: sudo-attack
+      title: "4. Sudo least privilege & the attack chain"
+      minutes: 2
+      visual: attack-chain
+      body: text/course-4-sudo.md
+      quiz:
+        question: "Why is deploy ALL=(ALL) NOPASSWD: ALL dangerous if CI only needs to restart the app?"
+        options:
+          - "It prevents deploy from logging in with an SSH key"
+          - "Anyone who compromises deploy can run any command as root without a password"
+          - "It slows down every CI release"
+        answer: 1
+        explain: "Overbroad sudo turns a low-privilege account compromise into full root access. Restricting sudo to /usr/local/bin/restart-app closes that escalation path."
+
 credentials:
   - { service: target,      user: admin,  show_to: defender }
   - { service: target,      user: root }

@@ -31,6 +31,13 @@ func TestShippedLevelsLoad(t *testing.T) {
 				}
 			}
 		}
+		if lv.Course != nil {
+			for _, ls := range lv.Course.Lessons {
+				if _, err := lv.ReadText(ls.Body); err != nil {
+					t.Errorf("%s/course/%s: %v", lv.ID, ls.ID, err)
+				}
+			}
+		}
 	}
 }
 

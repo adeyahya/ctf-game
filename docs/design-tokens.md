@@ -28,7 +28,7 @@ other tokens in its definition when it depends on them.
 | `--border-width`, `--marker-width`, `--focus-width`, `--focus-offset` | Hairlines, accent bars, focus ring |
 | `--size-screen` | Full viewport height |
 
-Breakpoints are fixed at 48rem (sidebar beside content) and 90rem (session panel
+Breakpoints are fixed at 48rem (sidebar beside content) and 64rem (session panel
 beside briefing), because CSS can't read custom properties in media queries.
 
 ## Type
@@ -52,6 +52,7 @@ Named by job, with light values on `:root` and dark values under
 | `--color-code-bg` | Code, commands, copyable values |
 | `--color-defender(-soft)` | Defender role accent |
 | `--color-attacker(-soft)` | Attacker role accent |
+| `--color-learn(-soft)` | Optional course accent |
 | `--color-pass / fail / draft (-soft)` | Check results and notices |
 | `--color-on-accent` | Text on a filled accent button |
 
@@ -61,8 +62,9 @@ role's colour, so one component serves both roles.
 ## Motion
 
 `--ease-out` (things arriving, hover), `--ease-in-out` (things moving between
-states), `--dur-fast` (hover, press), `--dur-base` (reveal, fade). Only colour and
-opacity animate. Under `prefers-reduced-motion` both durations become `0ms`.
+states), `--dur-fast` (hover, press), `--dur-base` (reveal, fade), `--dur-flow`
+(SVG packet stream), `--dur-pulse` (SVG node highlight). Under
+`prefers-reduced-motion` all durations become `0ms`.
 
 ## Icons
 

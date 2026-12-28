@@ -14,26 +14,38 @@
   --space-8: 2rem;     /* 32 */
   --space-12: 3rem;    /* 48 */
 
-  /* Proximity: each level out is about twice the level inside. */
+  /* Proximity: compact tactical rhythm. */
+  --gap-tight: var(--space-1);    /* micro badges, pips */
   --gap-inline: var(--space-2);   /* icon to label, label to value */
-  --gap-item: var(--space-4);     /* between items in a group */
-  --gap-group: var(--space-8);    /* between groups / sections */
+  --gap-item: var(--space-3);     /* between items in a group */
+  --gap-group: var(--space-6);    /* between groups / sections */
   --gutter: var(--space-4);       /* page edge on phones */
-  --gutter-wide: var(--space-8);  /* page edge on wide screens */
+  --gutter-wide: var(--space-6);  /* page edge on wide screens */
 
   /* ---- Sizes ---------------------------------------------------------- */
-  --tap-min: 2.75rem;             /* 44 px minimum hit target */
-  --icon-size: 1.25rem;           /* drawn icon size (20 px) */
-  --sidebar-width: 18rem;
-  --measure: 42rem;               /* longest comfortable line of prose */
-  --panel-width: 24rem;
+  --tap-min: 2.5rem;              /* 40 px primary hit target */
+  --tap-compact: 2rem;            /* 32 px compact pills & dense roster rows */
+  --icon-size: 1.125rem;          /* drawn icon size (18 px) */
+  --icon-sm: 0.875rem;            /* compact status pip icon (14 px) */
+  --pip-size: 0.5rem;             /* 8 px status dot */
+  --sidebar-width: 16rem;
+  --measure: 44rem;               /* comfortable prose & interactive canvas width */
+  --panel-width: 21rem;
+  --card-min: 17rem;              /* campaign grid card min width */
   --size-screen: 100vh;           /* full viewport height */
   --border-width: 1px;
   --focus-width: 2px;
   --focus-offset: 2px;
   --marker-width: 3px;            /* the accent bar on the selected level */
+  --stroke-thin: 1.25px;
+  --stroke-base: 2px;
+  --stroke-bold: 2.75px;
+  --progress-height: 0.375rem;
+  --dash-flow: 6 6;
+  --dash-zone: 6 4;
+  --dash-offset-flow: 24;
   /* Breakpoints can't be custom properties; app.css uses 48rem (sidebar beside
-     content) and 90rem (panel beside briefing) and nothing else. */
+     content) and 64rem (panel beside briefing) and nothing else. */
 
   /* Derived: padding that keeps a single-line control at the tap minimum. */
   --control-pad-y: calc((var(--tap-min) - var(--text-base) * var(--leading-tight)) / 2);
@@ -42,6 +54,8 @@
   /* ---- States ------------------------------------------------------- */
   --opacity-disabled: 0.5;
   --opacity-hover: 0.9;
+  --opacity-subtle: 0.25;
+  --opacity-mid: 0.7;
 
   /* ---- Radii ---------------------------------------------------------- */
   --radius-sm: 0.25rem;  /* chips, inline code */
@@ -50,12 +64,13 @@
   /* ---- Type: rem-based so it follows the browser text-size setting ---- */
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.75rem;
-  --leading-tight: 1.25;
-  --leading-body: 1.6;
+  --text-xs: 0.75rem;
+  --text-sm: 0.84375rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --leading-tight: 1.2;
+  --leading-body: 1.5;
   --weight-regular: 400;
   --weight-medium: 550;
   --weight-bold: 700;
@@ -66,6 +81,8 @@
   --ease-in-out: cubic-bezier(0.6, 0, 0.3, 1);
   --dur-fast: 120ms;   /* hover, press */
   --dur-base: 200ms;   /* reveal, fade */
+  --dur-flow: 1100ms;  /* SVG packet stream */
+  --dur-pulse: 2000ms; /* SVG node highlight */
 
   /* ---- Colour: light ------------------------------------------------- */
   --color-bg: #eceef1;
@@ -80,6 +97,8 @@
   --color-defender-soft: #e3ecf9;
   --color-attacker: #a33b14;
   --color-attacker-soft: #f8e7df;
+  --color-learn: #0f766e;
+  --color-learn-soft: #dff3f0;
 
   --color-pass: #18794a;
   --color-pass-soft: #e0f2e8;
@@ -106,6 +125,8 @@
     --color-defender-soft: #172438;
     --color-attacker: #ff8f63;
     --color-attacker-soft: #34201a;
+    --color-learn: #4fd1c5;
+    --color-learn-soft: #122c2b;
     --color-pass: #4cc38a;
     --color-pass-soft: #11291d;
     --color-fail: #ff6b6b;
@@ -129,6 +150,8 @@
   --color-defender-soft: #172438;
   --color-attacker: #ff8f63;
   --color-attacker-soft: #34201a;
+  --color-learn: #4fd1c5;
+  --color-learn-soft: #122c2b;
   --color-pass: #4cc38a;
   --color-pass-soft: #11291d;
   --color-fail: #ff6b6b;
@@ -143,5 +166,7 @@
   :root {
     --dur-fast: 0ms;
     --dur-base: 0ms;
+    --dur-flow: 0ms;
+    --dur-pulse: 0ms;
   }
 }

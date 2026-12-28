@@ -41,7 +41,36 @@ type Level struct {
 
 	Roles map[RoleName]*Role `yaml:"roles" json:"roles"`
 
+	// Course is an optional pre-play primer teaching the concepts behind this
+	// level before the player starts a container.
+	Course *Course `yaml:"course,omitempty" json:"-"`
+
 	Dir string `yaml:"-" json:"-"`
+}
+
+// Course is an optional set of interactive lessons for a level.
+type Course struct {
+	Title   string   `yaml:"title" json:"title"`
+	Summary string   `yaml:"summary" json:"summary"`
+	Lessons []Lesson `yaml:"lessons" json:"lessons"`
+}
+
+// Lesson is one bite-sized step in a level's optional course.
+type Lesson struct {
+	ID      string `yaml:"id" json:"id"`
+	Title   string `yaml:"title" json:"title"`
+	Minutes int    `yaml:"minutes" json:"minutes"`
+	Visual  string `yaml:"visual,omitempty" json:"visual,omitempty"`
+	Body    string `yaml:"body" json:"-"`
+	Quiz    *Quiz  `yaml:"quiz,omitempty" json:"quiz,omitempty"`
+}
+
+// Quiz is a quick self-check at the end of a lesson.
+type Quiz struct {
+	Question string   `yaml:"question" json:"question"`
+	Options  []string `yaml:"options" json:"options"`
+	Answer   int      `yaml:"answer" json:"answer"`
+	Explain  string   `yaml:"explain" json:"explain"`
 }
 
 // Credential is an account whose password is randomised per instance.
@@ -239,6 +268,26 @@ func (lv *Level) validate() error {
 	for _, f := range lv.Flags {
 		if f.Service == "" || f.Path == "" {
 			return fmt.Errorf("flag %s: service and path are required", f.ID)
+		}
+	}
+	if lv.Course != nil {
+		if lv.Course.Title == "" || len(lv.Course.Lessons) == 0 {
+			return fmt.Errorf("course requires title and at least one lesson")
+		}
+		seenLesson := map[string]bool{}
+		for _, ls := range lv.Course.Lessons {
+			if ls.ID == "" || ls.Title == "" || ls.Body == "" {
+				return fmt.Errorf("course lesson requires id, title and body")
+			}
+			if seenLesson[ls.ID] {
+				return fmt.Errorf("duplicate course lesson id %q", ls.ID)
+			}
+			seenLesson[ls.ID] = true
+			if ls.Quiz != nil {
+				if ls.Quiz.Question == "" || len(ls.Quiz.Options) < 2 || ls.Quiz.Answer < 0 || ls.Quiz.Answer >= len(ls.Quiz.Options) {
+					return fmt.Errorf("course lesson %s: invalid quiz", ls.ID)
+				}
+			}
 		}
 	}
 	return nil

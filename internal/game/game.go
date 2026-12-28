@@ -69,6 +69,46 @@ func (g *Game) Progress(levelID string) map[level.RoleName]*RoleProgress {
 	return lp.Roles
 }
 
+// LessonsDone returns the completed course lesson IDs for a level.
+func (g *Game) LessonsDone(levelID string) []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	lp := g.state.Players[soloPlayer].Progress[levelID]
+	if lp == nil || len(lp.LessonsDone) == 0 {
+		return []string{}
+	}
+	return slices.Clone(lp.LessonsDone)
+}
+
+// CompleteLesson marks an optional course lesson as completed.
+func (g *Game) CompleteLesson(levelID, lessonID string) ([]string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	lv, ok := g.byID[levelID]
+	if !ok || lv.Course == nil {
+		return nil, ErrNotFound
+	}
+	found := false
+	for _, ls := range lv.Course.Lessons {
+		if ls.ID == lessonID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return nil, ErrNotFound
+	}
+	lp := g.state.levelProgress(soloPlayer, levelID)
+	if !slices.Contains(lp.LessonsDone, lessonID) {
+		lp.LessonsDone = append(lp.LessonsDone, lessonID)
+		if err := g.state.save(g.statePath); err != nil {
+			return nil, err
+		}
+	}
+	return slices.Clone(lp.LessonsDone), nil
+}
+
 // Active returns the running instance, if any.
 func (g *Game) Active() *Instance {
 	g.mu.Lock()
