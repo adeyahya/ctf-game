@@ -2,15 +2,18 @@
 
 /* ---- Prose (rendered level briefings, hints, debriefs, lessons) -------- */
 .prose {
-  font-size: 0.9375rem;
-  line-height: 1.55;
+  max-width: 66ch;
+  font-size: 0.90625rem;
+  line-height: 1.6;
+  color: var(--foreground);
 }
 .prose h2 {
-  margin-top: 1.5rem;
-  margin-bottom: 0.5rem;
-  font-size: 1.0625rem;
-  font-weight: 700;
-  line-height: 1.25;
+  margin-top: 1.25rem;
+  margin-bottom: 0.4375rem;
+  font-size: 0.96875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
   color: var(--foreground);
 }
 .prose h2:first-child {
@@ -19,12 +22,13 @@
 .prose p,
 .prose ul,
 .prose ol {
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.625rem;
 }
 .prose p:last-child,
 .prose ul:last-child,
 .prose ol:last-child,
-.prose pre:last-child {
+.prose pre:last-child,
+.prose .code-block:last-child {
   margin-bottom: 0;
 }
 .prose ul {
@@ -33,30 +37,48 @@
 }
 .prose ol {
   list-style: decimal;
-  padding-left: 1.25rem;
+  padding-left: 1.35rem;
 }
 .prose li + li {
   margin-top: 0.25rem;
 }
+.prose li::marker {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.prose strong {
+  font-weight: 600;
+  color: var(--foreground);
+}
 .prose code {
-  padding: 0.0625rem 0.3125rem;
+  padding: 0.0625rem 0.35rem;
   border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
   background: var(--code-bg);
   font-family: var(--font-mono);
-  font-size: 0.84375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
-.prose pre {
+.prose .code-block {
+  position: relative;
   margin-bottom: 0.75rem;
-  padding: 0.75rem 1rem;
+}
+.prose pre {
+  margin: 0;
+  padding: 0.6875rem 2.75rem 0.6875rem 0.875rem;
   overflow-x: auto;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--code-bg);
+  line-height: 1.5;
 }
 .prose pre code {
   padding: 0;
+  border: 0;
   background: none;
+  font-size: 0.8125rem;
+  font-weight: 400;
   overflow-wrap: normal;
 }
 
@@ -80,26 +102,26 @@
 .viz-zone-label {
   fill: var(--learn);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.71875rem;
   font-weight: 700;
 }
 .viz-label {
   fill: var(--foreground);
   font-family: var(--font-ui);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   pointer-events: none;
 }
 .viz-sub {
   fill: var(--muted-foreground);
   font-family: var(--font-ui);
-  font-size: 0.75rem;
+  font-size: 0.71875rem;
   pointer-events: none;
 }
 .viz-code {
   fill: var(--foreground);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.71875rem;
   pointer-events: none;
 }
 

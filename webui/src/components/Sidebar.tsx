@@ -120,36 +120,62 @@ export function Sidebar({ isDark, onToggleTheme }: SidebarProps) {
                       {lv.code}
                     </span>
                     <span className="truncate">{lv.title}</span>
-                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                    <span className="inline-flex items-center gap-1">
                       {lv.locked ? (
-                        <Lock className="size-3 text-muted-foreground" />
+                        <span title="Planned mission">
+                          <Lock className="size-3 text-muted-foreground" />
+                        </span>
                       ) : (
                         <>
                           {Boolean(lv.courseTotal) && (
-                            <BookOpen
-                              className={cn(
-                                "size-3",
+                            <span
+                              title={
                                 (lv.courseDone ?? 0) >= (lv.courseTotal ?? 0)
-                                  ? "text-learn"
-                                  : "text-border",
-                              )}
-                            />
+                                  ? "Learn primer completed"
+                                  : `Learn primer (${lv.courseDone ?? 0}/${lv.courseTotal})`
+                              }
+                            >
+                              <BookOpen
+                                className={cn(
+                                  "size-3",
+                                  (lv.courseDone ?? 0) >= (lv.courseTotal ?? 0)
+                                    ? "text-learn"
+                                    : "text-border",
+                                )}
+                              />
+                            </span>
                           )}
                           {Boolean(lv.roles?.defender) && (
-                            <Shield
-                              className={cn(
-                                "size-3",
-                                lv.progress?.defender?.completed ? "text-defender" : "text-border",
-                              )}
-                            />
+                            <span
+                              title={
+                                lv.progress?.defender?.completed
+                                  ? "Defender cleared"
+                                  : "Defender not cleared"
+                              }
+                            >
+                              <Shield
+                                className={cn(
+                                  "size-3",
+                                  lv.progress?.defender?.completed ? "text-defender" : "text-border",
+                                )}
+                              />
+                            </span>
                           )}
                           {Boolean(lv.roles?.attacker) && (
-                            <Crosshair
-                              className={cn(
-                                "size-3",
-                                lv.progress?.attacker?.completed ? "text-attacker" : "text-border",
-                              )}
-                            />
+                            <span
+                              title={
+                                lv.progress?.attacker?.completed
+                                  ? "Attacker cleared"
+                                  : "Attacker not cleared"
+                              }
+                            >
+                              <Crosshair
+                                className={cn(
+                                  "size-3",
+                                  lv.progress?.attacker?.completed ? "text-attacker" : "text-border",
+                                )}
+                              />
+                            </span>
                           )}
                         </>
                       )}

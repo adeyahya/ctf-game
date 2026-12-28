@@ -7,21 +7,21 @@
  */
 
 :root {
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Light palette (custom Blue Room slate, not untouched default) */
-  --background: #eceef1;
-  --foreground: #14181d;
+  /* Light palette (custom Blue Room slate, crisp readability) */
+  --background: #eef0f3;
+  --foreground: #12171e;
   --card: #ffffff;
-  --card-foreground: #14181d;
+  --card-foreground: #12171e;
   --popover: #ffffff;
-  --popover-foreground: #14181d;
-  --muted: #f5f6f8;
-  --muted-foreground: #56606c;
-  --code-bg: #e6e9ed;
-  --border: #d3d8de;
-  --input: #d3d8de;
+  --popover-foreground: #12171e;
+  --muted: #f6f7f9;
+  --muted-foreground: #54606e;
+  --code-bg: #e7ebf0;
+  --border: #d5dbe3;
+  --input: #cfd6df;
   --ring: #1d5bb8;
 
   /* Role & status accents */
@@ -213,6 +213,12 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  code,
+  pre,
+  .font-mono {
+    font-variant-numeric: tabular-nums;
   }
 }
 

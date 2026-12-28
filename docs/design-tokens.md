@@ -36,8 +36,10 @@ beside briefing), because CSS can't read custom properties in media queries.
 Sizes are in `rem`, so the UI follows the browser's text-size setting. Tested
 at 100%, 150% and 200% on a 375 px wide screen with no sideways scroll.
 
-`--text-sm / base / lg / xl`, `--leading-tight / body`, `--weight-regular / medium / bold`,
-`--font-ui` (system UI font), `--font-mono` (commands, flags, passwords).
+`--font-ui` (`IBM Plex Sans`, bundled offline via `@fontsource/ibm-plex-sans`) for
+crisp technical UI and reading comfort; `--font-mono` (`JetBrains Mono`, bundled
+via `@fontsource/jetbrains-mono` with `tabular-nums`) for commands, flags,
+scores, timers, and mission codes.
 
 ## Colour
 

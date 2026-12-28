@@ -1,4 +1,33 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Check, Copy } from "lucide-react";
+
+function CodeBlock({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    navigator.clipboard?.writeText(code).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    });
+  };
+
+  return (
+    <div className="code-block group">
+      <pre>
+        <code>{code}</code>
+      </pre>
+      <button
+        type="button"
+        onClick={handleCopy}
+        aria-label={copied ? "Copied command" : "Copy command"}
+        title={copied ? "Copied" : "Copy"}
+        className="absolute top-1.5 right-1.5 inline-flex size-7 items-center justify-center rounded-sm border border-border bg-card/90 text-muted-foreground opacity-80 transition-all cursor-pointer hover:bg-card hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {copied ? <Check className="size-3.5 text-pass" /> : <Copy className="size-3.5" />}
+      </button>
+    </div>
+  );
+}
 
 export function renderInline(src: string): ReactNode[] {
   const nodes: ReactNode[] = [];
@@ -25,8 +54,8 @@ export function renderInline(src: string): ReactNode[] {
   return nodes;
 }
 
-// Renders the small Markdown subset level authors use (headings, lists, code
-// fences, paragraphs, inline code, bold, italic) directly as React elements.
+// Renders the small Markdown subset level authors use (headings, lists, copyable
+// code fences, paragraphs, inline code, bold, italic) directly as React elements.
 export function Markdown({ src, className = "prose" }: { src: string; className?: string }) {
   const lines = src.replace(/\r/g, "").split("\n");
   const blocks: ReactNode[] = [];
@@ -41,11 +70,7 @@ export function Markdown({ src, className = "prose" }: { src: string; className?
         code.push(lines[i]);
       }
       i++;
-      blocks.push(
-        <pre key={key++}>
-          <code>{code.join("\n")}</code>
-        </pre>,
-      );
+      blocks.push(<CodeBlock key={key++} code={code.join("\n")} />);
       continue;
     }
 

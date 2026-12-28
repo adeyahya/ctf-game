@@ -52,9 +52,9 @@ function RootLayout() {
   };
 
   return (
-    <div className="grid min-h-screen grid-cols-1 md:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="grid min-h-screen grid-cols-1 md:grid-cols-[15.25rem_minmax(0,1fr)]">
       <Sidebar isDark={isDark} onToggleTheme={toggleTheme} />
-      <main className="min-w-0 px-4 py-4 pb-10 md:px-6" id="main" tabIndex={-1}>
+      <main className="min-w-0 px-4 py-3.5 pb-10 md:px-5" id="main" tabIndex={-1}>
         <Outlet />
       </main>
     </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, Crosshair, Shield } from "lucide-react";
 import type { CourseView, RoleName } from "@/api";
 import { Alert } from "@/components/ui/alert";
@@ -40,6 +40,21 @@ export function CourseSection({
   const answered = picked !== undefined;
   const correct = answered && lesson.quiz !== undefined && picked === lesson.quiz.answer;
 
+  // Allow Left/Right arrow keys to step through lessons smoothly.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON") return;
+      if (e.key === "ArrowLeft" && safeIdx > 0) {
+        onSelectLesson(safeIdx - 1);
+      } else if (e.key === "ArrowRight" && safeIdx < lessons.length - 1) {
+        onSelectLesson(safeIdx + 1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [safeIdx, lessons.length, onSelectLesson]);
+
   const handleQuizPick = (optIdx: number) => {
     setQuizPick((prev) => ({ ...prev, [lesson.id]: optIdx }));
     if (lesson.quiz && optIdx === lesson.quiz.answer) {
@@ -53,17 +68,21 @@ export function CourseSection({
   };
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,44rem)_21rem]">
-      <div className="min-w-0 space-y-4">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,44rem)_20.5rem]">
+      <div className="min-w-0 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold tracking-tight text-foreground">{lesson.title}</h2>
+          <h2 className="text-base font-bold tracking-tight text-foreground">{lesson.title}</h2>
           <Badge variant={isDone ? "pass" : "learn"}>
             {isDone ? "Completed" : `~${lesson.minutes || 1} min`}
           </Badge>
         </div>
 
         <LessonVisual kind={lesson.visual} />
-        <Markdown src={lesson.body} />
+        <Card>
+          <CardContent className="p-4">
+            <Markdown src={lesson.body} />
+          </CardContent>
+        </Card>
 
         {lesson.quiz && (
           <Card aria-label="Quick check">
