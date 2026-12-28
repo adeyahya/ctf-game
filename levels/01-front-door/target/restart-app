@@ -1,0 +1,3 @@
+#!/bin/sh
+# Restarts the application. CI runs this as root via sudo after each release.
+echo "app restarted at $(date -u +%H:%M:%S)"

@@ -1,0 +1,110 @@
+id: front-door
+title: The Front Door
+tier: 1
+summary: A rushed app server with SSH and sudo left wide open. Lock it down without breaking CI, or find your way in.
+compose: compose.yaml
+
+credentials:
+  - { service: target,      user: admin,  show_to: defender }
+  - { service: target,      user: root }
+  - { service: target,      user: deploy }
+  - { service: workstation, user: player, show_to: attacker }
+
+flags:
+  - { id: user, name: "deploy's flag", points: 100, service: target, path: /home/deploy/flag.txt, owner: "deploy:deploy", mode: "600" }
+  - { id: root, name: "root's flag",   points: 200, service: target, path: /root/flag.txt,        owner: "root:root",     mode: "600" }
+
+roles:
+  defender:
+    status: ready
+    points: 300
+    services: [target]
+    entry: { service: target, port: 2201, user: admin }
+    briefing: text/defender-briefing.md
+    debrief: text/defender-debrief.md
+    hints:
+      - text/defender-hint-1.md
+      - text/defender-hint-2.md
+      - text/defender-hint-3.md
+    checks:
+      # --- Is it secure? -------------------------------------------------
+      - id: root-login
+        name: Root cannot log in over SSH
+        kind: security
+        service: target
+        run: sshd -T 2>/dev/null | grep -qx 'permitrootlogin no'
+        fail: The SSH server config still lets root log in directly.
+
+      - id: password-auth
+        name: The running SSH server refuses passwords
+        kind: security
+        service: target
+        # Asks the live server which login methods it offers, without trying
+        # any password. Passes only when neither password nor
+        # keyboard-interactive is on the list, so the config must be reloaded.
+        run: |
+          out=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+                    -o PreferredAuthentications=none -o ConnectTimeout=5 probe@127.0.0.1 2>&1)
+          echo "$out" | grep -q 'Permission denied (' && ! echo "$out" | grep -Eq 'password|keyboard-interactive'
+        fail: The running SSH server still offers password logins. Did you reload sshd after editing its config?
+
+      - id: deploy-sudo
+        name: deploy has only the sudo rights it needs
+        kind: security
+        service: target
+        run: "! sudo -l -U deploy 2>/dev/null | grep -Eq '\\) *(NOPASSWD: *)?ALL *$'"
+        fail: deploy can still run any command as root.
+
+      - id: secrets-perms
+        name: App secrets are not world-readable
+        kind: security
+        service: target
+        run: |
+          f=/etc/blueroom/secrets.env
+          [ -f "$f" ] && [ $(( $(stat -c %a "$f") % 10 )) -eq 0 ] && ! su -s /bin/sh nobody -c "cat $f" >/dev/null 2>&1
+        fail: Any user on the box can still read /etc/blueroom/secrets.env.
+
+      # --- Does it still work? ------------------------------------------
+      - id: svc-ci-login
+        name: "CI can still log in as deploy with its key"
+        kind: service
+        service: target
+        run: >
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5
+          -i /opt/blueroom/deploy_key deploy@127.0.0.1 true
+        fail: The deploy user's key login no longer works, so the next release will fail.
+
+      - id: svc-ci-restart
+        name: "CI can still restart the app"
+        kind: service
+        service: target
+        run: >
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5
+          -i /opt/blueroom/deploy_key deploy@127.0.0.1 'sudo -n /usr/local/bin/restart-app' | grep -q 'app restarted'
+        fail: deploy can no longer run /usr/local/bin/restart-app with sudo without a password.
+
+      - id: svc-app-secrets
+        name: The app can still read its secrets
+        kind: service
+        service: target
+        run: su -s /bin/sh app -c 'grep -q DB_PASSWORD /etc/blueroom/secrets.env'
+        fail: The app user can no longer read /etc/blueroom/secrets.env.
+
+      - id: svc-admin-key
+        name: You can still get in with a key
+        kind: service
+        service: target
+        run: test -s /home/admin/.ssh/authorized_keys
+        fail: admin has no authorized SSH key. With passwords off, nobody could log in to fix the next problem.
+
+  attacker:
+    # Draft: the briefing, flags and scoring work, but the intended way in
+    # has not been designed yet. See ROADMAP.md, "Attacker role".
+    status: draft
+    scored: true
+    services: [target, workstation]
+    entry: { service: workstation, port: 2202, user: player }
+    briefing: text/attacker-briefing.md
+    debrief: text/attacker-debrief.md
+    hints:
+      - text/attacker-hint-1.md

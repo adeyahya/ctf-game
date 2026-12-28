@@ -1,0 +1,2 @@
+# CI needs to restart the app after a release.
+deploy ALL=(ALL) NOPASSWD: ALL

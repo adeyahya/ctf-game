@@ -1,0 +1,25 @@
+# Started by the orchestrator as project "br-front-door".
+# Host ports bind to 127.0.0.1 only, so nothing here is reachable from your LAN.
+services:
+  target:
+    build: ./target
+    hostname: target
+    ports: ["127.0.0.1:2201:22"]
+    networks: [lab]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 256
+
+  workstation:
+    build: ./workstation
+    hostname: workstation
+    ports: ["127.0.0.1:2202:22"]
+    networks: [lab]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 256
+
+networks:
+  # Not "internal: true" yet: Docker will not publish ports from an internal
+  # network. Egress lockdown is the first item in ROADMAP.md.
+  lab: {}

@@ -1,0 +1,209 @@
+// Package level loads scenario definitions from the levels directory.
+//
+// A level is one vulnerable environment that can be played from two sides:
+// the defender hardens it, the attacker tries to get in. Each role has its own
+// briefing, hints, debrief and win condition.
+package level
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+
+	"gopkg.in/yaml.v3"
+)
+
+// RoleName is "defender" or "attacker".
+type RoleName string
+
+const (
+	Defender RoleName = "defender"
+	Attacker RoleName = "attacker"
+)
+
+// Level is the parsed level.yaml plus the folder it came from.
+type Level struct {
+	ID      string `yaml:"id" json:"id"`
+	Title   string `yaml:"title" json:"title"`
+	Tier    int    `yaml:"tier" json:"tier"`
+	Summary string `yaml:"summary" json:"summary"`
+	Compose string `yaml:"compose" json:"-"`
+
+	// Credentials are set to fresh random passwords every time an instance
+	// starts, so nothing about a running level can be memorised in advance.
+	Credentials []Credential `yaml:"credentials" json:"-"`
+
+	// Flags are written into the containers with fresh random values on start.
+	// Both roles get the same flags; only the attacker scores them.
+	Flags []Flag `yaml:"flags" json:"-"`
+
+	Roles map[RoleName]*Role `yaml:"roles" json:"roles"`
+
+	Dir string `yaml:"-" json:"-"`
+}
+
+// Credential is an account whose password is randomised per instance.
+type Credential struct {
+	Service string `yaml:"service"`
+	User    string `yaml:"user"`
+	// Show tells the UI to display this password to the player of the given
+	// role. Empty means the password is never shown.
+	ShowTo RoleName `yaml:"show_to"`
+}
+
+// Flag is a secret placed in a container for the attacker to capture.
+type Flag struct {
+	ID      string `yaml:"id" json:"id"`
+	Name    string `yaml:"name" json:"name"`
+	Points  int    `yaml:"points" json:"points"`
+	Service string `yaml:"service" json:"-"`
+	Path    string `yaml:"path" json:"-"`
+	Owner   string `yaml:"owner" json:"-"`
+	Mode    string `yaml:"mode" json:"-"`
+}
+
+// Role is one side of a level.
+type Role struct {
+	// Status is "ready" or "draft". A draft role can be started but its win
+	// path is not finished yet; the UI says so.
+	Status   string   `yaml:"status" json:"status"`
+	Briefing string   `yaml:"briefing" json:"-"`
+	Debrief  string   `yaml:"debrief" json:"-"`
+	Hints    []string `yaml:"hints" json:"-"`
+	Points   int      `yaml:"points" json:"points"`
+
+	// Services lists the compose services this role needs running.
+	Services []string `yaml:"services" json:"-"`
+
+	// Entry is where the player connects.
+	Entry Entry `yaml:"entry" json:"entry"`
+
+	// Checks decide whether a defender has won. Every check must pass.
+	Checks []Check `yaml:"checks" json:"-"`
+
+	// Scored is true when the role wins by capturing flags.
+	Scored bool `yaml:"scored" json:"scored"`
+}
+
+// Entry is the SSH endpoint a role starts from.
+type Entry struct {
+	Service string `yaml:"service" json:"service"`
+	Host    string `yaml:"host" json:"host"`
+	Port    int    `yaml:"port" json:"port"`
+	User    string `yaml:"user" json:"user"`
+}
+
+// CheckKind separates "is it secure" from "does it still work".
+type CheckKind string
+
+const (
+	Security CheckKind = "security"
+	Service  CheckKind = "service"
+)
+
+// Check is a shell snippet run inside a service. Exit code 0 means pass.
+type Check struct {
+	ID      string    `yaml:"id"`
+	Name    string    `yaml:"name"`
+	Kind    CheckKind `yaml:"kind"`
+	Service string    `yaml:"service"`
+	Run     string    `yaml:"run"`
+	// Fail is shown to the player when the check does not pass. It should
+	// describe the symptom, not the fix.
+	Fail string `yaml:"fail"`
+}
+
+// LoadAll reads every levels/*/level.yaml under root, sorted by tier then id.
+func LoadAll(root string) ([]*Level, error) {
+	matches, err := filepath.Glob(filepath.Join(root, "*", "level.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	var levels []*Level
+	seen := map[string]bool{}
+	for _, path := range matches {
+		lv, err := Load(path)
+		if err != nil {
+			return nil, err
+		}
+		if seen[lv.ID] {
+			return nil, fmt.Errorf("%s: duplicate level id %q", path, lv.ID)
+		}
+		seen[lv.ID] = true
+		levels = append(levels, lv)
+	}
+	sort.Slice(levels, func(i, j int) bool {
+		if levels[i].Tier != levels[j].Tier {
+			return levels[i].Tier < levels[j].Tier
+		}
+		return levels[i].ID < levels[j].ID
+	})
+	return levels, nil
+}
+
+// Load reads and validates one level.yaml.
+func Load(path string) (*Level, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var lv Level
+	if err := yaml.Unmarshal(raw, &lv); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	lv.Dir = filepath.Dir(path)
+	if lv.Compose == "" {
+		lv.Compose = "compose.yaml"
+	}
+	if err := lv.validate(); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return &lv, nil
+}
+
+func (lv *Level) validate() error {
+	if lv.ID == "" || lv.Title == "" {
+		return fmt.Errorf("id and title are required")
+	}
+	if len(lv.Roles) == 0 {
+		return fmt.Errorf("at least one role is required")
+	}
+	for name, r := range lv.Roles {
+		if name != Defender && name != Attacker {
+			return fmt.Errorf("unknown role %q", name)
+		}
+		if r.Entry.Service == "" || r.Entry.Port == 0 || r.Entry.User == "" {
+			return fmt.Errorf("role %s: entry needs service, port and user", name)
+		}
+		if r.Entry.Host == "" {
+			r.Entry.Host = "127.0.0.1"
+		}
+		if r.Status == "" {
+			r.Status = "ready"
+		}
+		if !r.Scored && len(r.Checks) == 0 {
+			return fmt.Errorf("role %s: needs checks or scored: true", name)
+		}
+		for _, c := range r.Checks {
+			if c.Kind != Security && c.Kind != Service {
+				return fmt.Errorf("role %s: check %s: kind must be security or service", name, c.ID)
+			}
+		}
+	}
+	for _, f := range lv.Flags {
+		if f.Service == "" || f.Path == "" {
+			return fmt.Errorf("flag %s: service and path are required", f.ID)
+		}
+	}
+	return nil
+}
+
+// ReadText returns a markdown file that belongs to the level.
+func (lv *Level) ReadText(name string) (string, error) {
+	if name == "" {
+		return "", nil
+	}
+	b, err := os.ReadFile(filepath.Join(lv.Dir, name))
+	return string(b), err
+}

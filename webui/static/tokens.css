@@ -1,0 +1,147 @@
+/*
+ * Blue Room design tokens. The only file allowed to hold raw values.
+ * What each token is for: docs/design-tokens.md
+ * scripts/check-tokens.sh fails the build if raw values appear elsewhere.
+ */
+
+:root {
+  /* ---- Spacing: 4 pt grid (1rem = 16px at default text size) ---------- */
+  --space-1: 0.25rem;  /* 4  */
+  --space-2: 0.5rem;   /* 8  */
+  --space-3: 0.75rem;  /* 12 */
+  --space-4: 1rem;     /* 16 */
+  --space-6: 1.5rem;   /* 24 */
+  --space-8: 2rem;     /* 32 */
+  --space-12: 3rem;    /* 48 */
+
+  /* Proximity: each level out is about twice the level inside. */
+  --gap-inline: var(--space-2);   /* icon to label, label to value */
+  --gap-item: var(--space-4);     /* between items in a group */
+  --gap-group: var(--space-8);    /* between groups / sections */
+  --gutter: var(--space-4);       /* page edge on phones */
+  --gutter-wide: var(--space-8);  /* page edge on wide screens */
+
+  /* ---- Sizes ---------------------------------------------------------- */
+  --tap-min: 2.75rem;             /* 44 px minimum hit target */
+  --icon-size: 1.25rem;           /* drawn icon size (20 px) */
+  --sidebar-width: 18rem;
+  --measure: 42rem;               /* longest comfortable line of prose */
+  --panel-width: 24rem;
+  --size-screen: 100vh;           /* full viewport height */
+  --border-width: 1px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --marker-width: 3px;            /* the accent bar on the selected level */
+  /* Breakpoints can't be custom properties; app.css uses 48rem (sidebar beside
+     content) and 90rem (panel beside briefing) and nothing else. */
+
+  /* Derived: padding that keeps a single-line control at the tap minimum. */
+  --control-pad-y: calc((var(--tap-min) - var(--text-base) * var(--leading-tight)) / 2);
+  --control-pad-x: var(--space-4);
+
+  /* ---- States ------------------------------------------------------- */
+  --opacity-disabled: 0.5;
+  --opacity-hover: 0.9;
+
+  /* ---- Radii ---------------------------------------------------------- */
+  --radius-sm: 0.25rem;  /* chips, inline code */
+  --radius-md: 0.5rem;   /* buttons, inputs, panels */
+
+  /* ---- Type: rem-based so it follows the browser text-size setting ---- */
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --leading-tight: 1.25;
+  --leading-body: 1.6;
+  --weight-regular: 400;
+  --weight-medium: 550;
+  --weight-bold: 700;
+  --tracking-caps: 0.06em;
+
+  /* ---- Motion: one small set of curves -------------------------------- */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.6, 0, 0.3, 1);
+  --dur-fast: 120ms;   /* hover, press */
+  --dur-base: 200ms;   /* reveal, fade */
+
+  /* ---- Colour: light ------------------------------------------------- */
+  --color-bg: #eceef1;
+  --color-surface: #ffffff;
+  --color-surface-sunk: #f5f6f8;
+  --color-ink: #14181d;
+  --color-ink-muted: #56606c;
+  --color-line: #d3d8de;
+  --color-code-bg: #e6e9ed;
+
+  --color-defender: #1d5bb8;
+  --color-defender-soft: #e3ecf9;
+  --color-attacker: #a33b14;
+  --color-attacker-soft: #f8e7df;
+
+  --color-pass: #18794a;
+  --color-pass-soft: #e0f2e8;
+  --color-fail: #c3262b;
+  --color-fail-soft: #fbe5e5;
+  --color-draft: #8a5a00;
+  --color-draft-soft: #fbf0d9;
+
+  --color-focus: var(--color-defender);
+  --color-on-accent: #ffffff;
+}
+
+/* Colour: dark (system preference, unless the user picked light). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0e1115;
+    --color-surface: #161a20;
+    --color-surface-sunk: #12151a;
+    --color-ink: #e5e8ec;
+    --color-ink-muted: #98a2ae;
+    --color-line: #2a313a;
+    --color-code-bg: #20262e;
+    --color-defender: #73a7ff;
+    --color-defender-soft: #172438;
+    --color-attacker: #ff8f63;
+    --color-attacker-soft: #34201a;
+    --color-pass: #4cc38a;
+    --color-pass-soft: #11291d;
+    --color-fail: #ff6b6b;
+    --color-fail-soft: #331818;
+    --color-draft: #f0b54a;
+    --color-draft-soft: #2f2412;
+    --color-on-accent: #0e1115;
+  }
+}
+
+/* Colour: dark (picked in the UI). Mirrors the block above. */
+:root[data-theme="dark"] {
+  --color-bg: #0e1115;
+  --color-surface: #161a20;
+  --color-surface-sunk: #12151a;
+  --color-ink: #e5e8ec;
+  --color-ink-muted: #98a2ae;
+  --color-line: #2a313a;
+  --color-code-bg: #20262e;
+  --color-defender: #73a7ff;
+  --color-defender-soft: #172438;
+  --color-attacker: #ff8f63;
+  --color-attacker-soft: #34201a;
+  --color-pass: #4cc38a;
+  --color-pass-soft: #11291d;
+  --color-fail: #ff6b6b;
+  --color-fail-soft: #331818;
+  --color-draft: #f0b54a;
+  --color-draft-soft: #2f2412;
+  --color-on-accent: #0e1115;
+}
+
+/* Reduced motion: every transition becomes an instant change. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+  }
+}
