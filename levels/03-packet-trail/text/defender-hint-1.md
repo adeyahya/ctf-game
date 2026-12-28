@@ -1,0 +1,1 @@
+Gunakan `tshark -r /var/capture/border-tap.pcap -Y 'dns.qry.type == 16' -T fields -e ip.src -e dns.qry.name` untuk menemukan `compromised_ip` & `rogue_domain`, lalu filter `http.authorization` dari IP tersebut untuk menemukan `beacon_token`.

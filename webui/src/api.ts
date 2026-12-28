@@ -7,6 +7,7 @@ export interface RoleProgress {
   score: number;
   flagsFound: string[];
   hintsShown: number;
+  wrongAttempts?: number;
 }
 
 export interface ActiveInstance {
@@ -17,12 +18,43 @@ export interface ActiveInstance {
   password?: string;
 }
 
+export interface CaseInfo {
+  number: string;
+  codename: string;
+  synopsis: string;
+}
+
+export interface DispatchMessage {
+  from: string;
+  channel: string;
+  time: string;
+  text: string;
+}
+
+export interface Persona {
+  title: string;
+  faction: string;
+  alignment: "good" | "bad";
+  stakes: string;
+  dispatch?: DispatchMessage[];
+}
+
+export interface DocEntry {
+  id: string;
+  title: string;
+  category: string;
+  body: string;
+}
+
 export interface LevelSummary {
   id: string;
   title: string;
+  book: number;
   tier: number;
   summary: string;
+  case?: CaseInfo;
   roles: Partial<Record<RoleName, string>>;
+  alignments?: Partial<Record<RoleName, "good" | "bad">>;
   points: Partial<Record<RoleName, number>>;
   progress: Partial<Record<RoleName, RoleProgress>>;
   courseTotal?: number;
@@ -43,12 +75,18 @@ export interface FlagInfo {
   id: string;
   name: string;
   points: number;
+  stage?: number;
+  prompt?: string;
+  placeholder?: string;
+  locked?: boolean;
+  solved?: boolean;
 }
 
 export interface RoleDetail {
   status: string;
   points: number;
   scored: boolean;
+  persona?: Persona;
   briefing: string;
   debrief?: string;
   hintCount: number;
@@ -84,10 +122,13 @@ export interface CourseView {
 export interface LevelDetail {
   id: string;
   title: string;
+  book: number;
   tier: number;
   summary: string;
+  case?: CaseInfo;
   roles: Partial<Record<RoleName, RoleDetail>>;
   course?: CourseView | null;
+  docs?: DocEntry[];
   active: ActiveInstance | null;
 }
 
@@ -111,6 +152,25 @@ export interface FlagResult {
   points?: number;
   duplicate?: boolean;
   completed: boolean;
+  wrongAttempts?: number;
+  unlockDispatch?: DispatchMessage;
+}
+
+export interface Clue {
+  id: string;
+  label: string;
+  value: string;
+  chapter?: string;
+}
+
+export interface Notebook {
+  content: string;
+  clues: Clue[];
+}
+
+export interface Notice {
+  kind: "pass" | "fail" | "draft";
+  text: string;
 }
 
 export async function api<T>(path: string, opts?: { method?: string; body?: unknown }): Promise<T> {

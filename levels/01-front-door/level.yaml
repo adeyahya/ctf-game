@@ -1,12 +1,63 @@
 id: front-door
-title: The Front Door
+title: "Ch. 2 · The Burner Box"
 tier: 1
-summary: A rushed app server with SSH and sudo left wide open. Lock it down without breaking CI, or find your way in.
+summary: "Trace Nyx's offshore burner server across three security boundaries: HTTP path normalization (CVE-2021-41773 class), SSH key isolation, and sudo environment sanitization."
 compose: compose.yaml
+
+case:
+  number: "CHAPTER II"
+  codename: "The Burner Box"
+  synopsis: "The decrypted relay dossier from Chapter 1 points to Nyx's offshore burner node. Audit its misconfigured static asset proxy, exposed key backup, and Python restart helper."
+
+i18n:
+  id:
+    title: "Bab 2 · Server Bayangan"
+    summary: "Audit server burner offshore milik Nyx melewati tiga lapis keamanan nyata: cacat normalisasi path HTTP (kelas CVE-2021-41773), isolasi kunci SSH, dan sanitasi environment sudo."
+    case:
+      number: "BAB II"
+      codename: "Server Bayangan"
+      synopsis: "Arsip relay dari Bab 1 mengarah langsung ke server burner offshore milik Nyx. Dengan surat perintah audit siber aktif, Det. Maya Chen memeriksa server dari workstation terisolasi sementara Nyx berpacu menambal celahnya."
+    roles:
+      attacker:
+        persona:
+          title: "Det. Maya Chen (Pemburu Siber)"
+          faction: "Biro Kejahatan Siber"
+          alignment: "good"
+          stakes: "Surat Perintah #CW-8841 mengizinkan audit penuh atas server burner `target`. Petakan port aktif, pelajari kelemahan normalisasi path di layanan web internalnya, akses akun operasional `deploy`, lalu audit aturan `sudo` untuk membuka brankas `/root/nyx-vault.json`."
+          dispatch:
+            - from: "Bripka Leo Park (OSINT)"
+              channel: "#perburuan-nyx"
+              time: "22:42 UTC"
+              text: "Petunjuk Bab 1 terkonfirmasi — `target` adalah server burner Nyx. Mulai dengan pemetaan layanan (`nmap -sV target`) untuk memeriksa versi layanan di port non-standar yang disebut dalam arsip Bab 1."
+      defender:
+        persona:
+          title: "Nyx (Buronan)"
+          faction: "GhostShell Burner"
+          alignment: "bad"
+          stakes: "Detektif sudah menarget server burnermu! Tambal normalisasi path di `/etc/blueroom/httpd.conf`, hapus backup kunci SSH `deploy`, kunci SSH & `sudoers` (`PYTHONPATH`), dan amankan `secrets.env` tanpa mematikan layanan samaran."
+          dispatch:
+            - from: "Nyx (Catatan Pribadi)"
+              channel: "GHOSTSHELL // BURNER-02"
+              time: "22:40 UTC"
+              text: "Mereka melacak Bab 1 sampai ke sini! Periksa `/etc/blueroom/httpd.conf`, hapus `/home/deploy/.ssh/id_ed25519.bak`, matikan root & password SSH di `00-legacy.conf`, dan hapus `env_keep` di `/etc/sudoers.d/deploy`."
+            - from: "Daemon Samaran"
+              channel: "GHOSTSHELL // BURNER-02"
+              time: "22:41 UTC"
+              text: "PERINGATAN: endpoint `/health` di port 8080, login key `deploy`, `sudo /usr/local/bin/restart-app`, dan akses user `app` ke `secrets.env` harus tetap hidup."
+
+docs:
+  - id: runbook
+    title: "Offshore Burner Architecture Spec"
+    category: "Runbook"
+    body: docs/runbook.md
+  - id: ssh-sudo-manual
+    title: "Path Normalization, SSH & Sudo Security Reference"
+    category: "Manual"
+    body: docs/ssh-sudo-manual.md
 
 course:
   title: "Primer: SSH, Linux permissions & sudo"
-  summary: "New to Linux hardening or pentesting? Walk through these 4 short interactive lessons first (~6 min total), or skip straight to Defender or Attacker."
+  summary: "New to Linux hardening or security auditing? Walk through these 4 short interactive lessons first (~6 min total)."
   lessons:
     - id: lab-topology
       title: "1. How the lab network works"
@@ -48,18 +99,22 @@ course:
         answer: 2
         explain: "640 gives root read/write (6), group app read (4), and others no access (0). 600 would break the app; 644 leaks secrets to everyone."
     - id: sudo-attack
-      title: "4. Sudo least privilege & the attack chain"
+      title: "4. Sudo least privilege & environment hygiene"
       minutes: 2
       visual: attack-chain
       body: text/course-4-sudo.md
       quiz:
-        question: "Why is deploy ALL=(ALL) NOPASSWD: ALL dangerous if CI only needs to restart the app?"
+        question: "Why is keeping PYTHONPATH in sudoers dangerous when a user can run a Python script as root?"
         options:
-          - "It prevents deploy from logging in with an SSH key"
-          - "Anyone who compromises deploy can run any command as root without a password"
-          - "It slows down every CI release"
+          - "It prevents Python from finding standard modules"
+          - "Python searches PYTHONPATH directories before default paths, allowing untrusted modules to run with root privileges"
+          - "It disables SSH public-key authentication"
         answer: 1
-        explain: "Overbroad sudo turns a low-privilege account compromise into full root access. Restricting sudo to /usr/local/bin/restart-app closes that escalation path."
+        explain: "sudo's default env_reset strips dangerous variables like PYTHONPATH and LD_PRELOAD so privileged scripts cannot load attacker-controlled libraries."
+
+setup:
+  - service: target
+    run: python3 /usr/local/sbin/generate-case.py
 
 credentials:
   - { service: target,      user: admin,  show_to: defender }
@@ -68,18 +123,95 @@ credentials:
   - { service: workstation, user: player, show_to: attacker }
 
 flags:
-  - { id: user, name: "deploy's flag", points: 100, service: target, path: /home/deploy/flag.txt, owner: "deploy:deploy", mode: "600" }
-  - { id: root, name: "root's flag",   points: 200, service: target, path: /root/flag.txt,        owner: "root:root",     mode: "600" }
+  - id: stage-1-node-serial
+    name: "Audit Vulnerable Web Proxy (CVE-2021-41773)"
+    name_id: "Audit Layanan Web Rentan (CVE-2021-41773)"
+    points: 100
+    stage: 1
+    case_insensitive: true
+    placeholder: "HW-XXXX-NYX"
+    prompt: "After discovering the vulnerable Apache/2.4.49 service on target and verifying the CVE-2021-41773 path normalization flaw, what is NODE_SERIAL inside /etc/blueroom/build-meta.conf?"
+    prompt_id: "Setelah menemukan layanan Apache/2.4.49 di target dan memverifikasi celah normalisasi path (CVE-2021-41773), apa nilai NODE_SERIAL di dalam /etc/blueroom/build-meta.conf?"
+    service: target
+    answer_cmd: "cat /run/blueroom/stage1.ans"
+    unlock_dispatch:
+      from: "Sgt. Leo Park (OSINT)"
+      channel: "#manhunt-nyx"
+      time: "22:55 UTC"
+      text: "Confirmed! Look closely at the rotation log in `build-meta.conf` — retrieve `deploy`'s exposed key, connect via SSH, extract `/home/deploy/archives/escrow-batch.tar.gz`, find the record matching Stage 1's `NODE_SERIAL`, and decode its Base64 `escrow_code_b64`!"
+    unlock_dispatch_id:
+      from: "Bripka Leo Park (OSINT)"
+      channel: "#perburuan-nyx"
+      time: "22:55 UTC"
+      text: "Terkonfirmasi! Baca catatan rotasi di `build-meta.conf` — ambil kunci SSH `deploy` yang bocor, masuk via SSH, ekstrak `/home/deploy/archives/escrow-batch.tar.gz`, cari baris yang cocok dengan `NODE_SERIAL` Tahap 1, lalu dekode `escrow_code_b64`-nya!"
+
+  - id: stage-2-escrow-code
+    name: "Correlate Archived Escrow Manifest"
+    name_id: "Korelasi Manifest Arsip Escrow"
+    points: 150
+    stage: 2
+    case_insensitive: true
+    placeholder: "ESCROW-XXXX-XXXX"
+    prompt: "Inside /home/deploy/archives/escrow-batch.tar.gz, find the JSONL record matching your Stage 1 NODE_SERIAL and decode its Base64 escrow_code_b64."
+    prompt_id: "Di dalam /home/deploy/archives/escrow-batch.tar.gz, cari baris JSONL yang cocok dengan NODE_SERIAL Tahap 1 lalu dekode nilai Base64 escrow_code_b64-nya."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage2.ans"
+    unlock_dispatch:
+      from: "Sgt. Leo Park (OSINT)"
+      channel: "#manhunt-nyx"
+      time: "23:08 UTC"
+      text: "Escrow verified! Now inspect `sudo -l` and `/usr/local/bin/restart-app`. Once you can read `/root/nyx-vault.json`, filter its 15 vault entries for the active one matching your `ESCROW_CODE`!"
+    unlock_dispatch_id:
+      from: "Bripka Leo Park (OSINT)"
+      channel: "#perburuan-nyx"
+      time: "23:08 UTC"
+      text: "Kode escrow terverifikasi! Sekarang periksa `sudo -l` dan `/usr/local/bin/restart-app`. Setelah berhasil membuka `/root/nyx-vault.json`, saring 15 entri brankas untuk yang berstatus `active` dan cocok dengan `ESCROW_CODE` Tahap 2!"
+
+  - id: stage-3-vault-key
+    name: "Extract Matching Root Vault Key"
+    name_id: "Ekstrak Kunci Brankas Root yang Cocok"
+    points: 200
+    stage: 3
+    case_insensitive: true
+    placeholder: "VAULT-XXXXXX-XXXX"
+    prompt: "Inside /root/nyx-vault.json, locate the active vault entry matching your Stage 2 ESCROW_CODE and enter its clearing_master_key."
+    prompt_id: "Di dalam /root/nyx-vault.json, temukan entri brankas aktif yang cocok dengan ESCROW_CODE Tahap 2 dan masukkan clearing_master_key-nya."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage3.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#manhunt-nyx"
+      time: "23:21 UTC"
+      text: "We have the offshore clearing bank details! Pin the laundering rule from `nyx-vault.json` in your Detective Notebook — it's essential for Chapter 3!"
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#perburuan-nyx"
+      time: "23:21 UTC"
+      text: "Brankas terbuka! Simpan aturan pencucian dana yang tertulis di `nyx-vault.json` ke Buku Catatan Detektif — info itu kunci utama untuk membongkar Bab 3!"
 
 roles:
   defender:
     status: ready
-    points: 300
+    points: 400
     services: [jump, target, workstation]
     entry:
       service: target
       user: admin
       jump: { service: jump, port: 2201 }
+    persona:
+      title: "Nyx (Wanted Fugitive)"
+      faction: "GhostShell Burner"
+      alignment: "bad"
+      stakes: "The hunters found your burner node. Patch the HTTP path-normalization config, delete the leaked SSH key backup, disable root & password SSH, sanitize sudoers (remove PYTHONPATH env_keep), and seal secrets.env without breaking cover services."
+      dispatch:
+        - from: "Nyx (Self-Note)"
+          channel: "GHOSTSHELL // BURNER-02"
+          time: "22:40 UTC"
+          text: "They traced Chapter 1 here! Check `/etc/blueroom/httpd.conf`, burn `/home/deploy/.ssh/id_ed25519.bak`, disable root & password SSH in `00-legacy.conf`, and strip `env_keep` from `/etc/sudoers.d/deploy`."
+        - from: "Decoy Daemon"
+          channel: "GHOSTSHELL // BURNER-02"
+          time: "22:41 UTC"
+          text: "WARNING: keep port 8080 `/health`, `deploy` key login, `sudo /usr/local/bin/restart-app`, and `app` access to `secrets.env` alive."
     briefing: text/defender-briefing.md
     debrief: text/defender-debrief.md
     hints:
@@ -87,7 +219,22 @@ roles:
       - text/defender-hint-2.md
       - text/defender-hint-3.md
     checks:
-      # --- Is it secure? -------------------------------------------------
+      - id: patch-cve-2021-41773
+        name: HTTP proxy blocks percent-encoded path traversal
+        kind: security
+        service: target
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --path-as-is 'http://127.0.0.1:8080/icons/.%2e/.%2e/.%2e/.%2e/etc/blueroom/build-meta.conf')
+          [ "$code" = "403" ]
+        fail: The static proxy on port 8080 still serves files outside /var/www/icons (check /etc/blueroom/httpd.conf).
+
+      - id: remove-leaked-key
+        name: World-readable deploy SSH key backup removed
+        kind: security
+        service: target
+        run: test ! -e /home/deploy/.ssh/id_ed25519.bak
+        fail: /home/deploy/.ssh/id_ed25519.bak is still sitting on disk.
+
       - id: root-login
         name: Root cannot log in over SSH
         kind: security
@@ -99,9 +246,6 @@ roles:
         name: The running SSH server refuses passwords
         kind: security
         service: target
-        # Asks the live server which login methods it offers, without trying
-        # any password. Passes only when neither password nor
-        # keyboard-interactive is on the list, so the config must be reloaded.
         run: |
           out=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
                     -o PreferredAuthentications=none -o ConnectTimeout=5 probe@127.0.0.1 2>&1)
@@ -109,11 +253,12 @@ roles:
         fail: The running SSH server still offers password logins. Did you reload sshd after editing its config?
 
       - id: deploy-sudo
-        name: deploy has only the sudo rights it needs
+        name: deploy sudoers strips PYTHONPATH and disallows ALL
         kind: security
         service: target
-        run: "! sudo -l -U deploy 2>/dev/null | grep -Eq '\\) *(NOPASSWD: *)?ALL *$'"
-        fail: deploy can still run any command as root.
+        run: |
+          ! sudo -l -U deploy 2>/dev/null | grep -Eq 'PYTHONPATH|\) *(NOPASSWD: *)?ALL *$'
+        fail: /etc/sudoers.d/deploy still preserves PYTHONPATH or grants ALL.
 
       - id: secrets-perms
         name: App secrets are not world-readable
@@ -124,21 +269,20 @@ roles:
           [ -f "$f" ] && [ $(( $(stat -c %a "$f") % 10 )) -eq 0 ] && ! su -s /bin/sh nobody -c "cat $f" >/dev/null 2>&1
         fail: Any user on the box can still read /etc/blueroom/secrets.env.
 
-      - id: replay-ssh-attack
-        name: Attacker cannot brute-force deploy over SSH
-        kind: security
-        service: workstation
-        run: /opt/blueroom/replay/ssh-password-attack.sh
-        fail: An attacker on the lab network was able to guess deploy's password and log in over SSH.
-
       - id: replay-privesc
-        name: Compromised deploy account cannot read root's flag
+        name: Compromised deploy account cannot read /root/nyx-vault.json
         kind: security
         service: target
         run: /opt/blueroom/replay/privesc-root-flag.sh
-        fail: The deploy user was still able to read /root/flag.txt via sudo.
+        fail: The deploy user was still able to read /root/nyx-vault.json via sudo.
 
-      # --- Does it still work? ------------------------------------------
+      - id: svc-http-health
+        name: Burner proxy /health endpoint still responds 200 OK
+        kind: service
+        service: target
+        run: curl -sf http://127.0.0.1:8080/health | grep -q '"ok"'
+        fail: The HTTP health endpoint on port 8080 is no longer responding.
+
       - id: svc-ci-login
         name: "CI can still log in as deploy with its key"
         kind: service
@@ -146,7 +290,7 @@ roles:
         run: >
           ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5
           -i /opt/blueroom/deploy_key deploy@127.0.0.1 true
-        fail: The deploy user's key login no longer works, so the next release will fail.
+        fail: The deploy user's key login no longer works.
 
       - id: svc-ci-restart
         name: "CI can still restart the app"
@@ -155,7 +299,7 @@ roles:
         run: >
           ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5
           -i /opt/blueroom/deploy_key deploy@127.0.0.1 'sudo -n /usr/local/bin/restart-app' | grep -q 'app restarted'
-        fail: deploy can no longer run /usr/local/bin/restart-app with sudo without a password.
+        fail: deploy can no longer run /usr/local/bin/restart-app cleanly with sudo.
 
       - id: svc-app-secrets
         name: The app can still read its secrets
@@ -164,22 +308,25 @@ roles:
         run: su -s /bin/sh app -c 'grep -q DB_PASSWORD /etc/blueroom/secrets.env'
         fail: The app user can no longer read /etc/blueroom/secrets.env.
 
-      - id: svc-admin-key
-        name: You can still get in with a key
-        kind: service
-        service: target
-        run: test -s /home/admin/.ssh/authorized_keys
-        fail: admin has no authorized SSH key. With passwords off, nobody could log in to fix the next problem.
-
   attacker:
     status: ready
-    points: 300
+    points: 450
     scored: true
     services: [jump, target, workstation]
     entry:
       service: workstation
       user: player
       jump: { service: jump, port: 2201 }
+    persona:
+      title: "Det. Maya Chen (Cyber Manhunt)"
+      faction: "Bureau Cyber-Crimes"
+      alignment: "good"
+      stakes: "Warrant #CW-8841 authorizes a full security audit of Nyx's burner box (`target`). Enumerate services, verify the web proxy's path normalization bug, pivot to `deploy`, and inspect the sudo configuration to open `/root/nyx-vault.json`."
+      dispatch:
+        - from: "Sgt. Leo Park (OSINT)"
+          channel: "#manhunt-nyx"
+          time: "22:42 UTC"
+          text: "Chapter 1 paid off — `target` is Nyx's live burner server. Start with `nmap -sV target` to identify the non-standard web service mentioned in the Chapter 1 dossier."
     briefing: text/attacker-briefing.md
     debrief: text/attacker-debrief.md
     hints:

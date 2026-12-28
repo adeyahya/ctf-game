@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 540" width="1280" height="540">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#071019"/>
+      <stop offset="55%" stop-color="#0c1b2a"/>
+      <stop offset="100%" stop-color="#09161b"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="72%" cy="38%" r="45%">
+      <stop offset="0%" stop-color="#19a69a" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#1d5bb8" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#071019" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#68a3ff" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="540" fill="url(#bg)"/>
+  <rect width="1280" height="540" fill="url(#grid)"/>
+  <rect width="1280" height="540" fill="url(#glow1)"/>
+  <!-- Subtle fiber-optic packet streams -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 0 210 Q 220 145, 420 200 T 860 175 T 1280 220" stroke="#45d1c4" stroke-opacity="0.45" stroke-width="2.5"/>
+    <path d="M 0 250 Q 260 305, 520 225 T 960 255 T 1280 190" stroke="#68a3ff" stroke-opacity="0.38" stroke-width="2" stroke-dasharray="10 8"/>
+    <path d="M 0 305 Q 310 255, 620 310 T 1040 270 T 1280 315" stroke="#45d1c4" stroke-opacity="0.22" stroke-width="1.5"/>
+  </g>
+  <!-- Oscilloscope waveform pulse on right side -->
+  <polyline
+    points="640,180 710,180 735,140 755,230 780,105 805,255 830,155 855,180 940,180 965,125 990,235 1015,180 1280,180"
+    fill="none" stroke="#45d1c4" stroke-opacity="0.72" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Network relay topology nodes -->
+  <g>
+    <line x1="780" y1="105" x2="965" y2="125" stroke="#68a3ff" stroke-opacity="0.35" stroke-width="1.25" stroke-dasharray="4 4"/>
+    <line x1="965" y1="125" x2="1120" y2="255" stroke="#45d1c4" stroke-opacity="0.35" stroke-width="1.25"/>
+    <line x1="805" y1="255" x2="1120" y2="255" stroke="#68a3ff" stroke-opacity="0.25" stroke-width="1.25"/>
+    <circle cx="780" cy="105" r="7" fill="#0c1b2a" stroke="#45d1c4" stroke-width="2.5"/>
+    <circle cx="965" cy="125" r="6" fill="#0c1b2a" stroke="#68a3ff" stroke-width="2"/>
+    <circle cx="1120" cy="255" r="9" fill="#0c1b2a" stroke="#45d1c4" stroke-width="2.5"/>
+    <circle cx="1120" cy="255" r="22" fill="none" stroke="#45d1c4" stroke-opacity="0.25" stroke-width="1.5"/>
+    <circle cx="805" cy="255" r="5" fill="#f48653"/>
+  </g>
+  <!-- Technical frame markers -->
+  <g stroke="#68a3ff" stroke-opacity="0.3" stroke-width="1.5" fill="none">
+    <path d="M 36 52 L 36 28 L 60 28"/>
+    <path d="M 1244 52 L 1244 28 L 1220 28"/>
+  </g>
+</svg>

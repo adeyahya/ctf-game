@@ -1,0 +1,1 @@
+Jalankan `ss -tln` untuk melihat seluruh port TCP yang sedang LISTEN di `127.0.0.1`, lalu cocokkan prosesnya dengan `ps aux | grep python3` — abaikan `9100` (`metrics-exporter.py`), port liar berada di rentang `41500–48500`.

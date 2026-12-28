@@ -635,6 +635,148 @@ function AttackChainVisual() {
   );
 }
 
+// ---------- 6. Interactive SQLite & jq Financial Forensics Lab --------------
+
+type SqlJqTool = "sql" | "jq";
+type SqlStep = "all" | "under10k" | "groupby";
+type JqStep = "all" | "offshore" | "ip";
+
+function SqlJqVisual() {
+  const [tool, setTool] = useState<SqlJqTool>("sql");
+  const [sqlStep, setSqlStep] = useState<SqlStep>("under10k");
+  const [jqStep, setJqStep] = useState<JqStep>("offshore");
+
+  const isSql = tool === "sql";
+
+  let queryText = "";
+  let rows: string[] = [];
+  let resultCls = "";
+  let caption = "";
+
+  if (isSql) {
+    if (sqlStep === "all") {
+      queryText = "SELECT from_account, to_account, amount FROM transfers;";
+      rows = [
+        "ACC-1002 -> ACC-1003  $4,200   (payroll)",
+        "ACC-2040 -> ACC-1005  $22,500  (rack lease)",
+        "ACC-7741 -> ACC-9002  $9,650   (retainer A1)",
+        "... 17 more rows ...",
+      ];
+      caption = "All transfers look noisy at first glance. Try filtering for transfers just under $10,000.";
+    } else if (sqlStep === "under10k") {
+      queryText = "SELECT from_account, to_account, amount FROM transfers WHERE amount BETWEEN 9000 AND 9999;";
+      rows = [
+        "ACC-7741 -> ACC-9002  $9,650  (01:02Z)",
+        "ACC-7741 -> ACC-9002  $9,800  (01:08Z)",
+        "ACC-7741 -> ACC-9002  $9,450  (01:15Z)",
+        "ACC-7741 -> ACC-9002  $9,900  (01:22Z) + $9,750",
+      ];
+      resultCls = "is-fail";
+      caption = "Classic structuring (smurfing): 5 rapid transfers under the $10,000 AML reporting threshold from ACC-7741!";
+    } else {
+      queryText = "GROUP BY from_account, to_account HAVING COUNT(*) >= 4 JOIN shell_companies";
+      rows = [
+        "account: ACC-7741 (Viktor Kovac)",
+        "shell:   Kestrel Maritime Ltd (BVI)",
+        "count:   5 splits  |  total: $48,550",
+      ];
+      resultCls = "is-pass";
+      caption = "GROUP BY + HAVING + JOIN pinpoints both the suspect account and the receiving BVI shell company in one query.";
+    }
+  } else {
+    if (jqStep === "all") {
+      queryText = "jq '.' /var/log/ledger/wire-api.jsonl";
+      rows = [
+        '{"event":"api_login","user":"svc-payroll","ip":"10.10.4.12"}',
+        '{"event":"wire_settled","tx_id":"TX-9001","amount":4200}',
+        '{"event":"offshore_settlement","tx_id":"TX-9047",...}',
+      ];
+      caption = "JSONL stores one JSON object per line. Filter with select(...) to isolate suspicious events.";
+    } else if (jqStep === "offshore") {
+      queryText = "jq 'select(.event == \"offshore_settlement\")' wire-api.jsonl";
+      rows = [
+        'tx_id:       "TX-9047"  ($48,200)',
+        'operator_ip: "198.51.100.44" (manual_override)',
+        'debug_token: "BR{...}"  <-- leaked in JSON!',
+      ];
+      resultCls = "is-fail";
+      caption = "Filtering on .event == \"offshore_settlement\" immediately surfaces the off-hours override IP and leaked debug_token.";
+    } else {
+      queryText = "jq -r 'select(.event == \"offshore_settlement\") | .operator_ip' wire-api.jsonl";
+      rows = ["198.51.100.44"];
+      resultCls = "is-pass";
+      caption = "Piping to | .operator_ip with -r outputs the clean raw IP string, ready for scripts or findings.json.";
+    }
+  }
+
+  return (
+    <Card data-viz="sql-jq">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
+        <CardTitle>Interactive SQL &amp; jq forensics pipeline</CardTitle>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tool selector">
+          <Button variant={isSql ? "learn" : "outline"} size="sm" type="button" aria-pressed={isSql} onClick={() => setTool("sql")}>
+            SQLite (SQL)
+          </Button>
+          <Button variant={!isSql ? "learn" : "outline"} size="sm" type="button" aria-pressed={!isSql} onClick={() => setTool("jq")}>
+            jq (JSONL)
+          </Button>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter step">
+          {isSql ? (
+            <>
+              <Button variant={sqlStep === "all" ? "learn" : "outline"} size="sm" type="button" onClick={() => setSqlStep("all")}>
+                1. All rows
+              </Button>
+              <Button variant={sqlStep === "under10k" ? "danger" : "outline"} size="sm" type="button" onClick={() => setSqlStep("under10k")}>
+                2. WHERE amount &lt; 10000
+              </Button>
+              <Button variant={sqlStep === "groupby" ? "safe" : "outline"} size="sm" type="button" onClick={() => setSqlStep("groupby")}>
+                3. GROUP BY + JOIN
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant={jqStep === "all" ? "learn" : "outline"} size="sm" type="button" onClick={() => setJqStep("all")}>
+                1. Raw JSONL
+              </Button>
+              <Button variant={jqStep === "offshore" ? "danger" : "outline"} size="sm" type="button" onClick={() => setJqStep("offshore")}>
+                2. select(offshore)
+              </Button>
+              <Button variant={jqStep === "ip" ? "safe" : "outline"} size="sm" type="button" onClick={() => setJqStep("ip")}>
+                3. | .operator_ip
+              </Button>
+            </>
+          )}
+        </div>
+
+        <svg className="viz-svg" viewBox="0 0 700 162" role="img" aria-label="SQL and jq data filtering pipeline">
+          <title>Financial forensics SQL and jq data pipeline</title>
+          <rect className="viz-panel-box" x={12} y={18} width={156} height={126} rx={8} />
+          <text className="viz-label" x={26} y={40}>{isSql ? "transactions.db" : "wire-api.jsonl"}</text>
+          <text className="viz-code" x={26} y={64}>{isSql ? "accounts (9)" : "17 JSON lines"}</text>
+          <text className="viz-code" x={26} y={86}>{isSql ? "shell_cos (3)" : "login / wire"}</text>
+          <text className="viz-code" x={26} y={108}>{isSql ? "transfers (20)" : "offshore_wire"}</text>
+
+          <path className="viz-edge viz-edge-flow viz-edge-learn" d="M 168,81 L 214,81" />
+
+          <rect className={`viz-panel-box ${resultCls}`} x={218} y={14} width={470} height={134} rx={8} />
+          <text className="viz-label" x={232} y={36}>{isSql ? "SQL:" : "jq:"} {queryText.slice(0, 56)}{queryText.length > 56 ? "…" : ""}</text>
+          {rows.map((r, i) => (
+            <text className="viz-code" x={232} y={62 + i * 22} key={i}>
+              {r}
+            </text>
+          ))}
+        </svg>
+
+        <p className="text-xs leading-relaxed text-foreground">{caption}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function LessonVisual({ kind }: { kind?: string }) {
   switch (kind) {
     case "topology":
@@ -647,6 +789,8 @@ export function LessonVisual({ kind }: { kind?: string }) {
       return <ChmodVisual />;
     case "attack-chain":
       return <AttackChainVisual />;
+    case "sql-jq":
+      return <SqlJqVisual />;
     default:
       return null;
   }

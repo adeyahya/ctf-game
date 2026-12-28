@@ -7,36 +7,52 @@ interface CmdRef {
   desc: string;
 }
 
+// Generic syntax reminders only — never actual case paths, columns, or spoiler queries.
 const CHEAT_SHEETS: Record<string, Record<RoleName, CmdRef[]>> = {
   "first-login": {
     defender: [
-      { cmd: "ls -la <dir>", desc: "Show all files (including hidden .dotfiles), owner, group & mode" },
-      { cmd: "grep -E 'WARN|ERROR' <file>", desc: "Filter log lines matching multiple keywords" },
-      { cmd: "chmod +x <script>", desc: "Add execute permission so a script can run directly" },
+      { cmd: "ls -la <dir>", desc: "Show hidden dotfiles, owner, group & permission bits" },
+      { cmd: "grep -E 'PAT1|PAT2' <logfile>", desc: "Filter lines matching regex patterns" },
+      { cmd: "chmod +x <script>", desc: "Add execute permission to a script" },
       { cmd: "chmod 640 <file>", desc: "Owner rw (6), group r (4), others none (0)" },
-      { cmd: "sudo rm <file>", desc: "Remove a file owned by root" },
+      { cmd: "sudo rm <file>", desc: "Remove a stray root-owned file" },
     ],
     attacker: [
-      { cmd: "grep -E 'WARN|ERROR' <file>", desc: "Scan readable logs for paths & misconfiguration clues" },
-      { cmd: "ls -la <dir>", desc: "Spot hidden dotfiles and world-readable modes (-rw-r--r--)" },
-      { cmd: "find /var/tmp -maxdepth 2", desc: "List every file in a directory tree, including dotfiles" },
-      { cmd: "cat <file>", desc: "Print file contents to inspect flags or notes" },
+      { cmd: "awk '{print $N}' <file> | sort | uniq -c | sort -rn", desc: "Count frequency of column N across a log file" },
+      { cmd: "git -C <repo> branch -a && git -C <repo> tag -l", desc: "List all branches and tags in a Git repository" },
+      { cmd: "git -C <repo> log --all -p", desc: "Inspect commit diffs across every branch" },
+      { cmd: "find <dir> -type f -exec sha256sum {} + 2>/dev/null", desc: "Hash candidate files to match a known SHA-256 fingerprint" },
+      { cmd: "openssl enc -d -aes-256-cbc -pbkdf2 -base64 -in <file> -pass pass:<key>", desc: "Decrypt an AES-256-CBC base64 archive" },
     ],
   },
   "front-door": {
     defender: [
-      { cmd: "sudo sshd -T | grep -Ei 'root|pass'", desc: "Inspect effective SSH settings after all drop-in includes" },
-      { cmd: "sudo sshd -t && sudo kill -HUP 1", desc: "Validate SSH syntax and reload running sshd without dropping SSH" },
-      { cmd: "ssh-copy-id -o ProxyJump=jump@127.0.0.1:2201 admin@target", desc: "Install your SSH public key before disabling passwords" },
-      { cmd: "sudo visudo -f /etc/sudoers.d/<file>", desc: "Safely edit sudo rules with automatic syntax checking" },
-      { cmd: "ls -l <file> && sudo chmod 640 <file>", desc: "Inspect owner:group and remove world-read permission" },
+      { cmd: "sudo sshd -T | grep -Ei 'root|pass'", desc: "Check effective OpenSSH settings after drop-in includes" },
+      { cmd: "sudo sshd -t && sudo kill -HUP 1", desc: "Validate sshd config syntax and reload live daemon" },
+      { cmd: "sudo visudo -f /etc/sudoers.d/<file>", desc: "Safely edit sudoers with syntax validation" },
+      { cmd: "sudo chmod 640 <file>", desc: "Remove world-read permission while preserving group read" },
     ],
     attacker: [
-      { cmd: "nmap -sV target", desc: "Discover open ports and service versions on target" },
-      { cmd: "ssh -v -o PreferredAuthentications=none user@target", desc: "Probe which SSH auth methods the server offers" },
-      { cmd: "hydra -l <user> -P /usr/share/wordlists/common.txt -t 4 -f ssh://target", desc: "Test a wordlist against an SSH account" },
-      { cmd: "sudo -l", desc: "List which commands your current user can run via sudo" },
-      { cmd: "ls -la /etc/blueroom/", desc: "Check directory contents and loose file permissions" },
+      { cmd: "nmap -sV <host>", desc: "Discover open TCP ports and service version banners" },
+      { cmd: "curl -i --path-as-is '<url>'", desc: "Inspect HTTP headers without client-side path normalization" },
+      { cmd: "chmod 600 <key> && ssh -i <key> <user>@<host>", desc: "Connect over SSH using a private key" },
+      { cmd: "tar -tzf <archive.tar.gz>", desc: "List files inside a gzipped tar archive" },
+      { cmd: "sudo -l", desc: "Inspect allowed sudo commands and env_keep defaults" },
+    ],
+  },
+  "follow-the-money": {
+    defender: [
+      { cmd: "sqlite3 <db> \".schema\"", desc: "Inspect SQLite tables and column definitions" },
+      { cmd: "head -n 1 <file.jsonl> | jq .", desc: "Pretty-print one JSONL record to study its nested keys" },
+      { cmd: "jq empty <file.json>", desc: "Verify JSON syntax before clicking Verify" },
+      { cmd: "sudo chmod 640 <file>", desc: "Restrict file access to owner + service group" },
+    ],
+    attacker: [
+      { cmd: "sqlite3 <db> \".schema\"", desc: "Inspect all tables, foreign keys, and units (e.g. cents / FX)" },
+      { cmd: "sqlite3 -header -column <db> \"SELECT ... JOIN ... GROUP BY ... HAVING ...;\"", desc: "Run multi-table aggregations in SQLite" },
+      { cmd: "head -n 1 <file.jsonl> | jq .", desc: "Inspect nested JSONL schema before filtering" },
+      { cmd: "jq -r 'select(...) | .field | @base64d' <file.jsonl>", desc: "Filter nested JSONL objects and decode Base64 values inline" },
+      { cmd: "openssl enc -d -aes-256-cbc -pbkdf2 -base64 -in <file> -pass pass:<key>", desc: "Decrypt an archive using a multi-part key" },
     ],
   },
 };
@@ -65,8 +81,8 @@ export function CommandCheatSheet({ levelId, role }: { levelId: string; role: Ro
       >
         <span className="inline-flex items-center gap-2">
           <Terminal className="size-3.5 text-role-accent" />
-          Command Reference
-          <span className="font-normal text-muted-foreground">({items.length} useful commands · no spoilers)</span>
+          Command Syntax Quick Reference
+          <span className="font-normal text-muted-foreground">({items.length} generic patterns · zero spoilers)</span>
         </span>
         {open ? (
           <ChevronDown className="size-4 text-muted-foreground" />

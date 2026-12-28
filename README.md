@@ -27,12 +27,23 @@ Controls:
 - **Stop:** remove the instance's containers.
 - `make clean-levels`: remove every Blue Room container, even after a crash.
 
-## Levels
+## Book I & Book II · Interactive Cyber-Crime Casebooks
 
-| Level | Defender | Attacker |
-|---|---|---|
-| 0 · First Login & Logs: shell navigation, logs, dotfiles & permissions | Ready | Ready |
-| 1 · The Front Door: SSH and sudo hardening | Ready | Ready |
+Pick a book and your perspective at the cover screen — **Side A: The Hunter** (Det. Maya Chen · *BureauOS 4.2*, Good / Attacker) or **Side B: The Fugitive** (Nyx / Marrow · *GhostShell Linux*, Bad / Defender) — and play directly inside the built-in browser OS terminal (`xterm.js` over WebSocket PTY), with progressive anti-grep forensic stages, persistent Detective Notebook, zero-spoiler Tool Docs, and `ID / EN` language switcher (default Bahasa Indonesia).
+
+### Book I · The Ghost in the Logs (*Hantu di Dalam Log*)
+| Chapter | Focus | Hunter (Good) | Fugitive (Bad) |
+|---|---|---|---|
+| Ch. 1 · *Bab 1 · Jejak Pertama* | Multi-log correlation, Git branch/tag forensics, SHA-256 decoys, OpenSSL | Ready | Ready |
+| Ch. 2 · *Bab 2 · Server Bayangan* | HTTP path normalization (CVE-2021-41773 class), SSH pivot, `PYTHONPATH` sudoers | Ready | Ready |
+| Ch. 3 · *Bab 3 · Aliran Dana Gelap* | 4-table multi-currency SQLite (2,500+ rows + FX trap), 2-hop shell, 1,200+ JSONL `jq` `@base64d` | Ready | Ready |
+
+### Book II · Signals in the Wire (*Sinyal di Balik Paket*)
+| Chapter | Focus | Hunter (Good) | Fugitive (Bad) |
+|---|---|---|---|
+| Ch. 1 · *Bab 1 · Jejak di Balik Paket* | Raw binary PCAP (`tshark`), out-of-order DNS TXT hex exfiltration, cleartext HTTP | Ready | Ready |
+| Ch. 2 · *Bab 2 · Gerbang API Retak* | OWASP REST API: IDOR, debug SHA-256 weak HS256 JWT audit, paginated audit logs | Ready | Ready |
+| Ch. 3 · *Bab 3 · Hantu di Memori* | Live Linux IR (`ss`/`ps`), `/etc/cron.d/` persistence, X.509 PKI (`openssl verify`/`x509`), TCP `nc` | Ready | Ready |
 
 ## How a level is built
 

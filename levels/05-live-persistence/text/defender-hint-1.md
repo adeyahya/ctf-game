@@ -1,0 +1,1 @@
+Matikan beacon memakai `sudo pkill -f telemetry-sync.py`, hapus `/etc/cron.d/sys-telemetry-sync` dan `/usr/local/lib/.sys-cache/telemetry-sync.py`, lalu hapus baris `marrow-backdoor-key` dari `/home/metrics/.ssh/authorized_keys`.

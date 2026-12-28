@@ -116,6 +116,75 @@ func (g *Game) Active() *Instance {
 	return g.state.Active
 }
 
+// TerminalTarget describes the container and account for an embedded web PTY.
+type TerminalTarget struct {
+	Project runtime.Project
+	Service string
+	User    string
+	LevelID string
+	Role    level.RoleName
+}
+
+// ActiveTerminalTarget returns the compose project, service, and user for the
+// currently running instance so the embedded web terminal can attach to it.
+func (g *Game) ActiveTerminalTarget() (TerminalTarget, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	inst := g.state.Active
+	if inst == nil {
+		return TerminalTarget{}, ErrNoInstance
+	}
+	lv, ok := g.byID[inst.LevelID]
+	if !ok {
+		return TerminalTarget{}, ErrNotFound
+	}
+	r, ok := lv.Roles[inst.Role]
+	if !ok {
+		return TerminalTarget{}, ErrNotFound
+	}
+	proj, err := runtime.NewProject(lv.ID, lv.Dir, lv.Compose)
+	if err != nil {
+		return TerminalTarget{}, err
+	}
+	return TerminalTarget{
+		Project: proj,
+		Service: r.Entry.Service,
+		User:    r.Entry.User,
+		LevelID: lv.ID,
+		Role:    inst.Role,
+	}, nil
+}
+
+// Notebook returns the solo player's saved notes and clues for a side.
+func (g *Game) Notebook(role level.RoleName) Notebook {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if role != level.Defender && role != level.Attacker {
+		role = level.Attacker
+	}
+	nb := g.state.notebook(soloPlayer, role)
+	return Notebook{Content: nb.Content, Clues: slices.Clone(nb.Clues)}
+}
+
+// SaveNotebook persists manual notes and pinned clues for a side.
+func (g *Game) SaveNotebook(role level.RoleName, in Notebook) (Notebook, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if role != level.Defender && role != level.Attacker {
+		return Notebook{}, ErrNotFound
+	}
+	if in.Clues == nil {
+		in.Clues = []Clue{}
+	}
+	nb := g.state.notebook(soloPlayer, role)
+	nb.Content = in.Content
+	nb.Clues = slices.Clone(in.Clues)
+	if err := g.state.save(g.statePath); err != nil {
+		return Notebook{}, err
+	}
+	return Notebook{Content: nb.Content, Clues: slices.Clone(nb.Clues)}, nil
+}
+
 // Start tears down whatever is running and starts a fresh instance of the
 // level for the given role, with new passwords and flags.
 func (g *Game) Start(ctx context.Context, levelID string, role level.RoleName) (*Instance, error) {
@@ -188,21 +257,56 @@ func provision(ctx context.Context, proj runtime.Project, lv *level.Level, r *le
 		}
 		inst.Passwords[c.Service+"/"+c.User] = pw
 	}
+	for _, s := range lv.Setup {
+		if !running[s.Service] {
+			continue
+		}
+		res, err := proj.Exec(ctx, s.Service, s.Run)
+		if err != nil {
+			return fmt.Errorf("setup on %s: %w", s.Service, err)
+		}
+		if res.ExitCode != 0 {
+			return fmt.Errorf("setup on %s failed: %s", s.Service, res.Output)
+		}
+	}
+	answerServices := map[string]bool{}
 	for _, f := range lv.Flags {
 		if !running[f.Service] {
 			continue
 		}
+		if f.AnswerCmd != "" {
+			res, err := proj.Exec(ctx, f.Service, f.AnswerCmd)
+			if err != nil {
+				return fmt.Errorf("evaluate answer for %s: %w", f.ID, err)
+			}
+			if res.ExitCode != 0 {
+				return fmt.Errorf("evaluate answer for %s failed: %s", f.ID, res.Output)
+			}
+			val := strings.TrimSpace(res.Output)
+			if val == "" {
+				return fmt.Errorf("evaluate answer for %s returned empty value", f.ID)
+			}
+			inst.Flags[f.ID] = val
+			answerServices[f.Service] = true
+			continue
+		}
 		val := "BR{" + token(16) + "}"
-		owner, mode := f.Owner, f.Mode
-		if owner == "" {
-			owner = "root:root"
+		var res runtime.ExecResult
+		var err error
+		if f.Place != "" {
+			res, err = proj.Exec(ctx, f.Service, f.Place, val)
+		} else {
+			owner, mode := f.Owner, f.Mode
+			if owner == "" {
+				owner = "root:root"
+			}
+			if mode == "" {
+				mode = "600"
+			}
+			res, err = proj.Exec(ctx, f.Service,
+				`printf '%s\n' "$1" > "$2" && chown "$3" "$2" && chmod "$4" "$2"`,
+				val, f.Path, owner, mode)
 		}
-		if mode == "" {
-			mode = "600"
-		}
-		res, err := proj.Exec(ctx, f.Service,
-			`printf '%s\n' "$1" > "$2" && chown "$3" "$2" && chmod "$4" "$2"`,
-			val, f.Path, owner, mode)
 		if err != nil {
 			return err
 		}
@@ -210,6 +314,9 @@ func provision(ctx context.Context, proj runtime.Project, lv *level.Level, r *le
 			return fmt.Errorf("place flag %s: %s", f.ID, res.Output)
 		}
 		inst.Flags[f.ID] = val
+	}
+	for svc := range answerServices {
+		_, _ = proj.Exec(ctx, svc, `rm -rf /run/blueroom`)
 	}
 	return nil
 }
@@ -301,18 +408,44 @@ func (g *Game) Verify(ctx context.Context, levelID string) (*Verdict, error) {
 	return v, nil
 }
 
-// FlagResult is the answer to a flag submission.
+// FlagResult is the answer to a flag or forensic evidence submission.
 type FlagResult struct {
-	Correct   bool   `json:"correct"`
-	FlagID    string `json:"flagId,omitempty"`
-	FlagName  string `json:"flagName,omitempty"`
-	Points    int    `json:"points,omitempty"`
-	Duplicate bool   `json:"duplicate,omitempty"`
-	Completed bool   `json:"completed"`
+	Correct        bool                   `json:"correct"`
+	FlagID         string                 `json:"flagId,omitempty"`
+	FlagName       string                 `json:"flagName,omitempty"`
+	Points         int                    `json:"points,omitempty"`
+	Duplicate      bool                   `json:"duplicate,omitempty"`
+	Completed      bool                   `json:"completed"`
+	WrongAttempts  int                    `json:"wrongAttempts,omitempty"`
+	UnlockDispatch *level.DispatchMessage `json:"unlockDispatch,omitempty"`
 }
 
-// SubmitFlag scores an attacker's captured flag.
-func (g *Game) SubmitFlag(levelID, value string) (*FlagResult, error) {
+// IsStageUnlocked reports whether a flag's stage prerequisites have been solved.
+func IsStageUnlocked(flags []level.Flag, target level.Flag, found []string) bool {
+	if target.Stage <= 1 {
+		return true
+	}
+	for _, other := range flags {
+		if other.Stage > 0 && other.Stage < target.Stage && !slices.Contains(found, other.ID) {
+			return false
+		}
+	}
+	return true
+}
+
+func matchesFlagValue(f level.Flag, want, got string) bool {
+	w := strings.TrimSpace(want)
+	g := strings.TrimSpace(got)
+	if f.CaseInsensitive {
+		w = strings.ToLower(w)
+		g = strings.ToLower(g)
+	}
+	return subtle.ConstantTimeCompare([]byte(w), []byte(g)) == 1
+}
+
+// SubmitFlag scores an attacker's captured flag or forensic evidence answer.
+// flagID may be empty to match any currently unlocked flag.
+func (g *Game) SubmitFlag(levelID, flagID, value, lang string) (*FlagResult, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
@@ -327,30 +460,45 @@ func (g *Game) SubmitFlag(levelID, value string) (*FlagResult, error) {
 	rp := g.state.roleProgress(inst.PlayerID, lv.ID, inst.Role)
 
 	for _, f := range lv.Flags {
-		want, ok := inst.Flags[f.ID]
-		if !ok || subtle.ConstantTimeCompare([]byte(want), []byte(value)) != 1 {
+		if flagID != "" && f.ID != flagID {
 			continue
 		}
-		res := &FlagResult{Correct: true, FlagID: f.ID, FlagName: f.Name, Points: f.Points}
+		if !IsStageUnlocked(lv.Flags, f, rp.FlagsFound) {
+			continue
+		}
+		want, ok := inst.Flags[f.ID]
+		if !ok || !matchesFlagValue(f, want, value) {
+			continue
+		}
+		res := &FlagResult{
+			Correct:  true,
+			FlagID:   f.ID,
+			FlagName: f.LocalizedName(lang),
+			Points:   f.Points,
+		}
 		if slices.Contains(rp.FlagsFound, f.ID) {
 			res.Duplicate = true
 		} else {
 			rp.FlagsFound = append(rp.FlagsFound, f.ID)
 			rp.Score += f.Points
+			res.UnlockDispatch = f.LocalizedUnlockDispatch(lang)
 		}
 		if len(rp.FlagsFound) == len(lv.Flags) && !rp.Completed {
 			rp.Completed = true
 			rp.CompletedAt = time.Now()
 		}
 		res.Completed = rp.Completed
+		res.WrongAttempts = rp.WrongAttempts
 		return res, g.state.save(g.statePath)
 	}
-	return &FlagResult{Correct: false, Completed: rp.Completed}, nil
+	rp.WrongAttempts++
+	_ = g.state.save(g.statePath)
+	return &FlagResult{Correct: false, Completed: rp.Completed, WrongAttempts: rp.WrongAttempts}, nil
 }
 
 // RevealHint marks hint n (0-based) as shown and returns it. Hints unlock in
 // order, so asking for hint 2 before hint 1 is refused.
-func (g *Game) RevealHint(levelID string, role level.RoleName, n int) (string, error) {
+func (g *Game) RevealHint(levelID string, role level.RoleName, n int, lang string) (string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
@@ -372,11 +520,11 @@ func (g *Game) RevealHint(levelID string, role level.RoleName, n int) (string, e
 			return "", err
 		}
 	}
-	return lv.ReadText(r.Hints[n])
+	return lv.ReadTextLang(r.Hints[n], lang)
 }
 
 // ShownHints returns the hints this role has already opened.
-func (g *Game) ShownHints(levelID string, role level.RoleName) ([]string, error) {
+func (g *Game) ShownHints(levelID string, role level.RoleName, lang string) ([]string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	lv, ok := g.byID[levelID]
@@ -390,7 +538,7 @@ func (g *Game) ShownHints(levelID string, role level.RoleName) ([]string, error)
 	rp := g.state.roleProgress(soloPlayer, levelID, role)
 	var out []string
 	for i := 0; i < rp.HintsShown && i < len(r.Hints); i++ {
-		t, err := lv.ReadText(r.Hints[i])
+		t, err := lv.ReadTextLang(r.Hints[i], lang)
 		if err != nil {
 			return nil, err
 		}

@@ -1,0 +1,1 @@
+Baca `/var/lib/ledger/README.txt` untuk memastikan urutan tepat passphrase 3-bagian (`<REKENING_PELAKU>:<REKENING_HOP2>:<IP_OPERATOR>`), lalu gunakan `openssl enc -d` dengan cipher AES-256-CBC, PBKDF2, dan base64 pada `/var/backups/nyx-identity.enc`.

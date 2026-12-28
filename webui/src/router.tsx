@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   Outlet,
@@ -8,12 +8,11 @@ import {
   createRouter,
   redirect,
 } from "@tanstack/react-router";
-import type { TabMode } from "./api";
-import { CampaignMap } from "./components/CampaignMap";
-import { LockedDossier } from "./components/LockedDossier";
-import { Sidebar } from "./components/Sidebar";
-import { LevelPage } from "./pages/LevelPage";
-import { levelQueryOptions, levelsQueryOptions, queryClient } from "./queries";
+import type { RoleName } from "./api";
+import { LangProvider } from "./i18n";
+import { BookCoverPage } from "./pages/BookCoverPage";
+import { OSWorkspacePage, type LeftApp, type RightApp } from "./pages/OSWorkspacePage";
+import { queryClient } from "./queries";
 
 const THEME_KEY = "blueroom-theme";
 
@@ -26,6 +25,16 @@ function getInitialDark() {
   }
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
+
+interface ThemeContextValue {
+  isDark: boolean;
+  toggleTheme: () => void;
+}
+
+const ThemeContext = createContext<ThemeContextValue>({
+  isDark: true,
+  toggleTheme: () => {},
+});
 
 function RootLayout() {
   const [isDark, setIsDark] = useState<boolean>(getInitialDark);
@@ -52,12 +61,11 @@ function RootLayout() {
   };
 
   return (
-    <div className="grid min-h-screen grid-cols-1 md:grid-cols-[15.25rem_minmax(0,1fr)]">
-      <Sidebar isDark={isDark} onToggleTheme={toggleTheme} />
-      <main className="min-w-0 px-4 py-3.5 pb-10 md:px-5" id="main" tabIndex={-1}>
+    <LangProvider>
+      <ThemeContext.Provider value={{ isDark, toggleTheme }}>
         <Outlet />
-      </main>
-    </div>
+      </ThemeContext.Provider>
+    </LangProvider>
   );
 }
 
@@ -66,71 +74,66 @@ interface RouterContext {
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
-  loader: ({ context }) => context.queryClient.ensureQueryData(levelsQueryOptions()),
   component: RootLayout,
 });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  beforeLoad: async ({ context }) => {
-    const data = await context.queryClient.ensureQueryData(levelsQueryOptions());
-    const first = data.levels?.[0];
-    if (first) {
-      throw redirect({ to: "/$levelId", params: { levelId: first.id } });
-    }
-    throw redirect({ to: "/map" });
+  component: function CoverRoutePage() {
+    const { isDark, toggleTheme } = useContext(ThemeContext);
+    return <BookCoverPage isDark={isDark} onToggleTheme={toggleTheme} />;
   },
 });
 
-const mapRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/map",
-  component: CampaignMap,
-});
-
-const lockedRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/locked/$levelId",
-  component: function LockedRoutePage() {
-    const { levelId } = lockedRoute.useParams();
-    return <LockedDossier levelId={levelId} />;
-  },
-});
-
-interface LevelSearch {
-  tab?: TabMode;
+interface OSSearch {
+  left?: LeftApp;
+  right?: RightApp;
   lesson?: number;
 }
 
-const VALID_TABS = new Set<string>(["learn", "defender", "attacker"]);
+const VALID_LEFT = new Set<string>(["story", "files", "learn"]);
+const VALID_RIGHT = new Set<string>(["terminal", "notebook"]);
 
-const levelRoute = createRoute({
+const osRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/$levelId",
-  validateSearch: (search: Record<string, unknown>): LevelSearch => {
-    const rawTab = typeof search.tab === "string" && VALID_TABS.has(search.tab)
-      ? (search.tab as TabMode)
-      : undefined;
+  path: "/os/$side/$levelId",
+  beforeLoad: ({ params }) => {
+    if (params.side !== "attacker" && params.side !== "defender") {
+      throw redirect({ to: "/" });
+    }
+  },
+  validateSearch: (search: Record<string, unknown>): OSSearch => {
+    const left =
+      typeof search.left === "string" && VALID_LEFT.has(search.left)
+        ? (search.left as LeftApp)
+        : undefined;
+    const right =
+      typeof search.right === "string" && VALID_RIGHT.has(search.right)
+        ? (search.right as RightApp)
+        : undefined;
     const rawLesson = search.lesson !== undefined ? Number(search.lesson) : undefined;
     const lesson =
       rawLesson !== undefined && Number.isInteger(rawLesson) && rawLesson >= 0
         ? rawLesson
         : undefined;
-    return { tab: rawTab, lesson };
+    return { left, right, lesson };
   },
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(levelQueryOptions(params.levelId)),
-  component: function LevelRoutePage() {
-    const { levelId } = levelRoute.useParams();
-    const search = levelRoute.useSearch();
-    const navigate = levelRoute.useNavigate();
+  component: function OSRoutePage() {
+    const { side, levelId } = osRoute.useParams();
+    const search = osRoute.useSearch();
+    const navigate = osRoute.useNavigate();
+    const { isDark, toggleTheme } = useContext(ThemeContext);
 
     return (
-      <LevelPage
+      <OSWorkspacePage
+        side={side as RoleName}
         levelId={levelId}
-        searchTab={search.tab}
-        searchLesson={search.lesson}
+        leftApp={search.left ?? "story"}
+        rightApp={search.right ?? "terminal"}
+        lessonIdx={search.lesson ?? 0}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
         onUpdateSearch={(next) => {
           void navigate({
             search: (prev) => ({ ...prev, ...next }),
@@ -142,7 +145,7 @@ const levelRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, mapRoute, lockedRoute, levelRoute]);
+const routeTree = rootRoute.addChildren([indexRoute, osRoute]);
 
 export const router = createRouter({
   routeTree,

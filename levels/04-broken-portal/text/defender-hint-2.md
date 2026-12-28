@@ -1,0 +1,1 @@
+Pastikan kepemilikan `/etc/portal/security.conf` tetap `root:portal` lalu kunci izinnya dengan `sudo chmod 640 /etc/portal/security.conf` agar layanan `portal` masih bisa membacanya saat login kurir diuji.

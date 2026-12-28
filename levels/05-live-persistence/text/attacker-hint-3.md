@@ -1,0 +1,1 @@
+Uji seluruh sertifikat di `/etc/ssl/vespera/` dengan `openssl verify -CAfile /etc/ssl/vespera/ca.crt /etc/ssl/vespera/node-*.crt` untuk menemukan satu-satunya yang berstatus `OK`. Baca SAN-nya dengan `openssl x509 -in <cert> -noout -text | grep -A1 'Subject Alternative Name'`, lalu kirim `<IMPLANT_ID>:<SAN_DOMAIN>` ke `nc 127.0.0.1 <PORT>`.

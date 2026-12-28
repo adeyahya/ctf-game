@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/adeyahya/blueroom/internal/game"
@@ -29,6 +30,9 @@ func New(g *game.Game, static fs.FS) http.Handler {
 	mux.HandleFunc("POST /api/levels/{id}/flag", s.flag)
 	mux.HandleFunc("POST /api/levels/{id}/hints/{n}", s.hint)
 	mux.HandleFunc("POST /api/levels/{id}/course/{lesson}", s.completeLesson)
+	mux.HandleFunc("GET /api/notebook", s.getNotebook)
+	mux.HandleFunc("PUT /api/notebook", s.putNotebook)
+	mux.HandleFunc("GET /api/terminal/ws", s.terminalWS)
 	mux.HandleFunc("POST /api/stop", s.stop)
 	mux.Handle("GET /", http.FileServerFS(static))
 	return sameOrigin(mux)
@@ -49,23 +53,41 @@ func sameOrigin(next http.Handler) http.Handler {
 type levelSummary struct {
 	ID          string                                `json:"id"`
 	Title       string                                `json:"title"`
+	Book        int                                   `json:"book"`
 	Tier        int                                   `json:"tier"`
 	Summary     string                                `json:"summary"`
-	Roles       map[level.RoleName]string             `json:"roles"`  // role -> status
+	Case        *level.CaseInfo                       `json:"case,omitempty"`
+	Roles       map[level.RoleName]string             `json:"roles"` // role -> status
+	Alignments  map[level.RoleName]string             `json:"alignments,omitempty"`
 	Points      map[level.RoleName]int                `json:"points"` // role -> max points
 	Progress    map[level.RoleName]*game.RoleProgress `json:"progress"`
 	CourseTotal int                                   `json:"courseTotal,omitempty"`
 	CourseDone  int                                   `json:"courseDone,omitempty"`
 }
 
+func reqLang(r *http.Request) string {
+	switch r.URL.Query().Get("lang") {
+	case "en":
+		return "en"
+	default:
+		return "id"
+	}
+}
+
 func (s *Server) listLevels(w http.ResponseWriter, r *http.Request) {
+	lang := reqLang(r)
 	var out []levelSummary
 	for _, lv := range s.g.Levels() {
+		title, summary, cs := lv.LocalizedMeta(lang)
 		roles := map[level.RoleName]string{}
 		points := map[level.RoleName]int{}
+		alignments := map[level.RoleName]string{}
 		for name, role := range lv.Roles {
 			roles[name] = role.Status
 			points[name] = role.Points
+			if p := lv.LocalizedPersona(name, lang); p != nil && p.Alignment != "" {
+				alignments[name] = p.Alignment
+			}
 		}
 		var cTotal, cDone int
 		if lv.Course != nil {
@@ -73,9 +95,9 @@ func (s *Server) listLevels(w http.ResponseWriter, r *http.Request) {
 			cDone = len(s.g.LessonsDone(lv.ID))
 		}
 		out = append(out, levelSummary{
-			ID: lv.ID, Title: lv.Title, Tier: lv.Tier, Summary: lv.Summary,
-			Roles: roles, Points: points, Progress: s.g.Progress(lv.ID),
-			CourseTotal: cTotal, CourseDone: cDone,
+			ID: lv.ID, Title: title, Book: lv.Book, Tier: lv.Tier, Summary: summary,
+			Case: cs, Roles: roles, Alignments: alignments, Points: points,
+			Progress: s.g.Progress(lv.ID), CourseTotal: cTotal, CourseDone: cDone,
 		})
 	}
 	writeJSON(w, map[string]any{"levels": out, "active": publicInstance(s.g.Active(), nil)})
@@ -86,6 +108,7 @@ type roleDetail struct {
 	Points    int                `json:"points"`
 	Scored    bool               `json:"scored"`
 	Entry     level.Entry        `json:"entry"`
+	Persona   *level.Persona     `json:"persona,omitempty"`
 	Briefing  string             `json:"briefing"`
 	Debrief   string             `json:"debrief,omitempty"` // only once completed
 	HintCount int                `json:"hintCount"`
@@ -95,15 +118,27 @@ type roleDetail struct {
 	Progress  *game.RoleProgress `json:"progress,omitempty"`
 }
 
+type docView struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Category string `json:"category"`
+	Body     string `json:"body"`
+}
+
 type checkInfo struct {
 	Name string          `json:"name"`
 	Kind level.CheckKind `json:"kind"`
 }
 
 type flagInfo struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Points int    `json:"points"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Points      int    `json:"points"`
+	Stage       int    `json:"stage,omitempty"`
+	Prompt      string `json:"prompt,omitempty"`
+	Placeholder string `json:"placeholder,omitempty"`
+	Locked      bool   `json:"locked,omitempty"`
+	Solved      bool   `json:"solved,omitempty"`
 }
 
 type courseView struct {
@@ -123,33 +158,54 @@ type lessonView struct {
 }
 
 func (s *Server) getLevel(w http.ResponseWriter, r *http.Request) {
+	lang := reqLang(r)
 	lv, err := s.g.Level(r.PathValue("id"))
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
+	title, summary, cs := lv.LocalizedMeta(lang)
 	progress := s.g.Progress(lv.ID)
 	roles := map[level.RoleName]roleDetail{}
 	for name, role := range lv.Roles {
-		brief, err := lv.ReadText(role.Briefing)
+		brief, err := lv.ReadTextLang(role.Briefing, lang)
 		if err != nil {
 			writeErr(w, err)
 			return
 		}
-		hints, err := s.g.ShownHints(lv.ID, name)
+		hints, err := s.g.ShownHints(lv.ID, name, lang)
 		if err != nil {
 			writeErr(w, err)
 			return
+		}
+		var personaCopy *level.Persona
+		if p := lv.LocalizedPersona(name, lang); p != nil {
+			cp := *p
+			cp.Dispatch = slices.Clone(p.Dispatch)
+			personaCopy = &cp
+		}
+		var found []string
+		if pr := progress[name]; pr != nil {
+			found = pr.FlagsFound
+		}
+		if role.Scored && personaCopy != nil {
+			for _, f := range lv.Flags {
+				if slices.Contains(found, f.ID) {
+					if msg := f.LocalizedUnlockDispatch(lang); msg != nil {
+						personaCopy.Dispatch = append(personaCopy.Dispatch, *msg)
+					}
+				}
+			}
 		}
 		d := roleDetail{
 			Status: role.Status, Points: role.Points, Scored: role.Scored, Entry: role.Entry,
-			Briefing: brief, HintCount: len(role.Hints), Hints: hints, Progress: progress[name],
+			Persona: personaCopy, Briefing: brief, HintCount: len(role.Hints), Hints: hints, Progress: progress[name],
 		}
 		if d.Hints == nil {
 			d.Hints = []string{}
 		}
 		if p := progress[name]; p != nil && p.Completed {
-			if d.Debrief, err = lv.ReadText(role.Debrief); err != nil {
+			if d.Debrief, err = lv.ReadTextLang(role.Debrief, lang); err != nil {
 				writeErr(w, err)
 				return
 			}
@@ -159,7 +215,21 @@ func (s *Server) getLevel(w http.ResponseWriter, r *http.Request) {
 		}
 		if role.Scored {
 			for _, f := range lv.Flags {
-				d.Flags = append(d.Flags, flagInfo{f.ID, f.Name, f.Points})
+				unlocked := game.IsStageUnlocked(lv.Flags, f, found)
+				solved := slices.Contains(found, f.ID)
+				fi := flagInfo{
+					ID:          f.ID,
+					Name:        f.LocalizedName(lang),
+					Points:      f.Points,
+					Stage:       f.Stage,
+					Placeholder: f.Placeholder,
+					Locked:      !unlocked,
+					Solved:      solved,
+				}
+				if unlocked {
+					fi.Prompt = f.LocalizedPrompt(lang)
+				}
+				d.Flags = append(d.Flags, fi)
 			}
 		}
 		roles[name] = d
@@ -172,7 +242,7 @@ func (s *Server) getLevel(w http.ResponseWriter, r *http.Request) {
 			LessonsDone: s.g.LessonsDone(lv.ID),
 		}
 		for _, ls := range lv.Course.Lessons {
-			body, err := lv.ReadText(ls.Body)
+			body, err := lv.ReadTextLang(ls.Body, lang)
 			if err != nil {
 				writeErr(w, err)
 				return
@@ -184,9 +254,21 @@ func (s *Server) getLevel(w http.ResponseWriter, r *http.Request) {
 		}
 		course = cv
 	}
+	var docs []docView
+	for _, doc := range lv.Docs {
+		body, err := lv.ReadTextLang(doc.Body, lang)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		docs = append(docs, docView{
+			ID: doc.ID, Title: doc.Title, Category: doc.Category, Body: body,
+		})
+	}
 	writeJSON(w, map[string]any{
-		"id": lv.ID, "title": lv.Title, "tier": lv.Tier, "summary": lv.Summary,
-		"roles": roles, "course": course, "active": publicInstance(s.g.Active(), lv),
+		"id": lv.ID, "title": title, "book": lv.Book, "tier": lv.Tier, "summary": summary,
+		"case": cs, "roles": roles, "course": course, "docs": docs,
+		"active": publicInstance(s.g.Active(), lv),
 	})
 }
 
@@ -259,13 +341,14 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) flag(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Flag string `json:"flag"`
+		FlagID string `json:"flagId"`
+		Flag   string `json:"flag"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
-	res, err := s.g.SubmitFlag(r.PathValue("id"), body.Flag)
+	res, err := s.g.SubmitFlag(r.PathValue("id"), body.FlagID, body.Flag, reqLang(r))
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -280,7 +363,7 @@ func (s *Server) hint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	role := level.RoleName(r.URL.Query().Get("role"))
-	text, err := s.g.RevealHint(r.PathValue("id"), role, n)
+	text, err := s.g.RevealHint(r.PathValue("id"), role, n, reqLang(r))
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -295,6 +378,26 @@ func (s *Server) completeLesson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"lessonsDone": done})
+}
+
+func (s *Server) getNotebook(w http.ResponseWriter, r *http.Request) {
+	role := level.RoleName(r.URL.Query().Get("role"))
+	writeJSON(w, s.g.Notebook(role))
+}
+
+func (s *Server) putNotebook(w http.ResponseWriter, r *http.Request) {
+	role := level.RoleName(r.URL.Query().Get("role"))
+	var body game.Notebook
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
+		http.Error(w, "bad json", http.StatusBadRequest)
+		return
+	}
+	nb, err := s.g.SaveNotebook(role, body)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, nb)
 }
 
 func (s *Server) stop(w http.ResponseWriter, r *http.Request) {

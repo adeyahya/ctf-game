@@ -1,0 +1,1 @@
+Edit `/etc/portal/security.conf` dengan `sudo` untuk mengubah `ENFORCE_OWNER_CHECK=yes`, `ENABLE_DEBUG_STATUS=no`, dan ganti `JWT_SECRET` memakai hasil `python3 -c 'import secrets; print(secrets.token_hex(24))'`.

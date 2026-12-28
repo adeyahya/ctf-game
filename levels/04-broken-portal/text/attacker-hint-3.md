@@ -1,0 +1,1 @@
+Dengan Bearer JWT ber-role `auditor`, lakukan loop `for p in 1 2 3 4 5` pada `http://target:8090/api/auditor/audit-log?page=$p` dan saring array `.events[]` memakai `jq` untuk event yang `dispatch_ref` DAN `clearance_code`-nya persis cocok dengan temuan Tahap 1 dan Tahap 2.

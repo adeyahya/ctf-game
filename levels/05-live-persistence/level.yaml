@@ -1,0 +1,256 @@
+id: live-persistence
+book: 2
+title: "Ch. 3 · Ghost in Memory"
+tier: 5
+summary: "Book II Finale: live Linux incident response (ss, ps, /etc/cron.d persistence hunting), X.509 PKI certificate verification against 4 forgeries, and live beacon takedown."
+compose: compose.yaml
+
+case:
+  number: "BOOK II · CH. III"
+  codename: "Ghost in Memory"
+  synopsis: "Chapter 2 pointed straight to Marrow's core cluster node. Inside, a hidden persistence beacon is still listening in memory alongside 5 X.509 certificates — 4 of them forged."
+
+i18n:
+  id:
+    title: "Bab 3 · Hantu di Memori"
+    summary: "Penutup Buku II: respons insiden Linux langsung (ss, ps, perburuan persistence /etc/cron.d), verifikasi rantai sertifikat X.509 PKI melawan 4 sertifikat palsu, dan takedown beacon aktif."
+    case:
+      number: "BUKU II · BAB III"
+      codename: "Hantu di Memori"
+      synopsis: "Bab 2 membawa kita langsung ke server inti Marrow. Di dalamnya, sebuah beacon persistence masih aktif mendengarkan di memori bersama 5 sertifikat X.509 — 4 di antaranya palsu."
+    roles:
+      attacker:
+        persona:
+          title: "Det. Maya Chen (Pemburu Siber)"
+          faction: "Biro Kejahatan Siber"
+          alignment: "good"
+          stakes: "Kamu berada di dalam server inti Marrow dengan shell triage `irteam` (tanpa sudo). Gunakan `ss`, `ps`, `/etc/cron.d/`, `openssl verify`, `openssl x509`, dan `nc` untuk membongkar beacon aktif serta menutup kasus Vespera!"
+          dispatch:
+            - from: "Kompol Raka (Kepala Unit)"
+              channel: "#operasi-vespera"
+              time: "05:10 UTC"
+              text: "Ini babak terakhir Buku II, Maya! Jangan matikan port `9100` (layanan metrik resmi). Gunakan `ss -tln` dan `ps aux` untuk menemukan **port TCP tinggi (`41500–48500`)** yang dibuka oleh proses beacon tersembunyi di `127.0.0.1`!"
+      defender:
+        persona:
+          title: "Marrow / Tim IR Darurat"
+          faction: "GhostShell Network"
+          alignment: "bad"
+          stakes: "Lakukan pembersihan total (eradication) atas server ini! Hentikan proses beacon liar, hapus cron persistence & skrip tersembunyinya, bersihkan backdoor SSH di `/home/metrics/.ssh/authorized_keys`, dan buang 4 sertifikat palsu di `/etc/ssl/vespera/` tanpa mematikan `metrics-exporter` di port 9100."
+          dispatch:
+            - from: "Protokol Eradikasi"
+              channel: "GHOSTSHELL // CLEANUP"
+              time: "05:09 UTC"
+              text: "Hentikan proses `telemetry-sync.py`, hapus `/etc/cron.d/sys-telemetry-sync` & `/usr/local/lib/.sys-cache/telemetry-sync.py`, hapus baris `marrow-backdoor-key` dari `/home/metrics/.ssh/authorized_keys`, dan hapus 4 sertifikat yang gagal `openssl verify -CAfile /etc/ssl/vespera/ca.crt`!"
+            - from: "Watchdog Metrik"
+              channel: "GHOSTSHELL // CLEANUP"
+              time: "05:11 UTC"
+              text: "JANGAN hentikan `metrics-exporter.py` (port `9100`) dan JANGAN hapus `ca.crt` atau 1 sertifikat asli yang lolos verifikasi CA!"
+
+docs:
+  - id: ir-dossier
+    title: "Live Host Triage & PKI Notes"
+    category: "IR / PKI"
+    body: docs/ir-dossier.md
+
+setup:
+  - service: target
+    run: python3 /usr/local/sbin/generate-case.py
+
+credentials:
+  - { service: target, user: responder, show_to: defender }
+  - { service: target, user: irteam,    show_to: attacker }
+  - { service: target, user: root }
+
+flags:
+  - id: stage-1-beacon-port
+    name: "Identify Rogue Listening Port (ss / ps)"
+    name_id: "Identifikasi Port Listening Liar (ss / ps)"
+    points: 125
+    stage: 1
+    case_insensitive: false
+    placeholder: "44210"
+    prompt: "Use ss -tln and ps aux to identify the rogue high TCP port (41500–48500) listening on 127.0.0.1 (ignore legitimate metrics port 9100)."
+    prompt_id: "Gunakan ss -tln dan ps aux untuk menemukan nomor port TCP tinggi (41500–48500) yang mendengarkan di 127.0.0.1 (abaikan port metrik resmi 9100)."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage1.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#op-vespera"
+      time: "05:19 UTC"
+      text: "Port locked! Now hunt how that daemon survives reboots: inspect `/etc/cron.d/`, trace the rogue persistence script path, and extract its `IMPLANT_ID`!"
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#operasi-vespera"
+      time: "05:19 UTC"
+      text: "Port terkunci! Sekarang lacak cara daemon itu bertahan setelah reboot: periksa `/etc/cron.d/`, ikuti path skrip persistence tersembunyinya, dan ambil nilai `IMPLANT_ID`!"
+
+  - id: stage-2-implant-id
+    name: "Hunt Cron Persistence & Implant ID"
+    name_id: "Buru Cron Persistence & IMPLANT_ID"
+    points: 150
+    stage: 2
+    case_insensitive: true
+    placeholder: "IMPLANT-XXXX-XXXX"
+    prompt: "Inspect /etc/cron.d/ to find the persistence job launching the hidden script, then read that script to extract its IMPLANT_ID."
+    prompt_id: "Periksa /etc/cron.d/ untuk menemukan cron persistence yang menjalankan skrip tersembunyi, lalu baca skrip tersebut untuk mengambil IMPLANT_ID."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage2.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#op-vespera"
+      time: "05:28 UTC"
+      text: "Implant ID confirmed! Now audit `/etc/ssl/vespera/` — there are 5 certificates (`node-01.crt`..`node-05.crt`), but 4 are self-signed forgeries! Use `openssl verify -CAfile /etc/ssl/vespera/ca.crt` to find the ONLY valid CA-signed cert, then inspect it with `openssl x509 -noout -text` to pull its DNS Subject Alternative Name (SAN)!"
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#operasi-vespera"
+      time: "05:28 UTC"
+      text: "IMPLANT_ID terkonfirmasi! Sekarang audit `/etc/ssl/vespera/` — ada 5 sertifikat (`node-01.crt`..`node-05.crt`), tapi 4 palsu! Pakai `openssl verify -CAfile /etc/ssl/vespera/ca.crt` untuk menemukan SATU sertifikat valid yang ditandatangani CA, lalu periksa Subject Alternative Name (DNS SAN)-nya memakai `openssl x509 -noout -text`!"
+
+  - id: stage-3-pki-san
+    name: "Verify X.509 Certificate Chain & Extract SAN"
+    name_id: "Verifikasi Rantai X.509 & Ekstrak SAN Domain"
+    points: 175
+    stage: 3
+    case_insensitive: true
+    placeholder: "c2-...vespera.internal"
+    prompt: "Verify /etc/ssl/vespera/node-*.crt against /etc/ssl/vespera/ca.crt with openssl verify, then inspect the ONE valid cert with openssl x509 to extract its DNS Subject Alternative Name."
+    prompt_id: "Verifikasi /etc/ssl/vespera/node-*.crt terhadap /etc/ssl/vespera/ca.crt dengan openssl verify, lalu ekstrak DNS Subject Alternative Name dari SATU sertifikat yang valid."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage3.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#op-vespera"
+      time: "05:37 UTC"
+      text: "Authentic C2 domain verified! Now connect to the live beacon on `127.0.0.1:<PORT>` using `nc`, send `<IMPLANT_ID>:<SAN_DOMAIN>`, and retrieve Marrow's final `SYNDICATE-...` takedown proof!"
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#operasi-vespera"
+      time: "05:37 UTC"
+      text: "Domain C2 asli terverifikasi! Sekarang hubungkan ke beacon aktif di `127.0.0.1:<PORT>` memakai `nc`, kirim `<IMPLANT_ID>:<SAN_DOMAIN>`, dan ambil kode takedown akhir `SYNDICATE-...`!"
+
+  - id: stage-4-syndicate-key
+    name: "Complete Live Beacon Handshake & Book II Takedown"
+    name_id: "Handshake Beacon Aktif & Takedown Akhir Buku II"
+    points: 200
+    stage: 4
+    case_insensitive: true
+    placeholder: "SYNDICATE-XXXXXX-XXXX"
+    prompt: "Send <IMPLANT_ID>:<SAN_DOMAIN> to the live TCP beacon on 127.0.0.1:<PORT> via nc and enter the returned TAKEDOWN_KEY."
+    prompt_id: "Kirim <IMPLANT_ID>:<SAN_DOMAIN> ke beacon TCP aktif di 127.0.0.1:<PORT> memakai nc lalu masukkan TAKEDOWN_KEY yang dikembalikan."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage4.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#op-vespera"
+      time: "05:45 UTC"
+      text: "BOOK II COMPLETE! Vespera's infrastructure is dismantled — you have mastered Linux DFIR, PCAP/tshark, OWASP API security, Live IR, and X.509 PKI!"
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#operasi-vespera"
+      time: "05:45 UTC"
+      text: "BUKU II TUNTAS! Infrastruktur sindikat Vespera resmi dilumpuhkan — kamu kini telah menuntaskan seluruh pondasi praktis Linux DFIR, PCAP/tshark, OWASP API, Live IR, dan X.509 PKI!"
+
+roles:
+  defender:
+    status: ready
+    points: 650
+    services: [jump, target]
+    entry:
+      service: target
+      user: responder
+      jump: { service: jump, port: 2205 }
+    persona:
+      title: "Marrow / IR Eradication"
+      faction: "GhostShell Network"
+      alignment: "bad"
+      stakes: "Eradicate every persistence artifact on this node: kill the rogue beacon, remove the malicious cronjob & hidden script, strip the rogue SSH key from metrics, and purge all 4 forged certs while keeping port 9100 metrics & the valid CA-signed cert alive!"
+      dispatch:
+        - from: "Eradication Protocol"
+          channel: "GHOSTSHELL // CLEANUP"
+          time: "05:09 UTC"
+          text: "Kill `telemetry-sync.py`, delete `/etc/cron.d/sys-telemetry-sync` & `/usr/local/lib/.sys-cache/telemetry-sync.py`, remove `marrow-backdoor-key` from `/home/metrics/.ssh/authorized_keys`, and remove all 4 forged certs failing `openssl verify -CAfile /etc/ssl/vespera/ca.crt`!"
+        - from: "Metrics Watchdog"
+          channel: "GHOSTSHELL // CLEANUP"
+          time: "05:11 UTC"
+          text: "Do NOT kill `metrics-exporter.py` (port `9100`) and keep `ca.crt` + the 1 valid CA-signed certificate intact!"
+    briefing: text/defender-briefing.md
+    debrief: text/defender-debrief.md
+    hints:
+      - text/defender-hint-1.md
+      - text/defender-hint-2.md
+    checks:
+      - id: kill-beacon
+        name: Rogue telemetry-sync beacon process terminated and port closed
+        kind: security
+        service: target
+        run: |
+          port=$(jq -r .beacon_port /opt/blueroom/ir-expected.json)
+          ! pgrep -f telemetry-sync.py >/dev/null 2>&1 && ! ss -tln | grep -q ":${port} "
+        fail: The rogue telemetry-sync.py beacon is still running or listening.
+
+      - id: remove-cron-persistence
+        name: Malicious cronjob and hidden script removed
+        kind: security
+        service: target
+        run: test ! -e /etc/cron.d/sys-telemetry-sync && test ! -e /usr/local/lib/.sys-cache/telemetry-sync.py
+        fail: /etc/cron.d/sys-telemetry-sync or /usr/local/lib/.sys-cache/telemetry-sync.py still exists.
+
+      - id: remove-ssh-backdoor
+        name: Rogue SSH backdoor key removed from metrics authorized_keys
+        kind: security
+        service: target
+        run: '! grep -q "marrow-backdoor-key" /home/metrics/.ssh/authorized_keys 2>/dev/null'
+        fail: marrow-backdoor-key is still present in /home/metrics/.ssh/authorized_keys.
+
+      - id: purge-forged-certs
+        name: All 4 forged certificates purged from /etc/ssl/vespera/
+        kind: security
+        service: target
+        run: |
+          for c in /etc/ssl/vespera/node-*.crt; do
+            [ -f "$c" ] || continue
+            openssl verify -CAfile /etc/ssl/vespera/ca.crt "$c" >/dev/null 2>&1 || exit 1
+          done
+        fail: One or more forged certificates that fail CA verification are still inside /etc/ssl/vespera/.
+
+      - id: svc-valid-cert-intact
+        name: Root CA and valid CA-signed certificate remain intact
+        kind: service
+        service: target
+        run: |
+          vc=$(jq -r .valid_cert /opt/blueroom/ir-expected.json)
+          test -f /etc/ssl/vespera/ca.crt && openssl verify -CAfile /etc/ssl/vespera/ca.crt "/etc/ssl/vespera/$vc" >/dev/null 2>&1
+        fail: /etc/ssl/vespera/ca.crt or the valid CA-signed certificate was accidentally removed.
+
+      - id: svc-metrics-up
+        name: Legitimate metrics exporter on 127.0.0.1:9100 still responds
+        kind: service
+        service: target
+        run: ss -tln | grep -q ':9100 ' && grep -q 'ops-monitor@vespera.local' /home/metrics/.ssh/authorized_keys
+        fail: The legitimate metrics exporter on port 9100 or ops-monitor SSH key was broken.
+
+  attacker:
+    status: ready
+    points: 650
+    scored: true
+    services: [jump, target]
+    entry:
+      service: target
+      user: irteam
+      jump: { service: jump, port: 2205 }
+    persona:
+      title: "Det. Maya Chen (Cyber Manhunt)"
+      faction: "Bureau Cyber-Crimes"
+      alignment: "good"
+      stakes: "You hold an unprivileged `irteam` triage shell on Marrow's core node. Hunt the live rogue TCP port (`ss`/`ps`), trace its `/etc/cron.d/` persistence, verify 5 X.509 certs against the Root CA, and complete the live beacon handshake."
+      dispatch:
+        - from: "Kompol Raka (Chief)"
+          channel: "#op-vespera"
+          time: "05:10 UTC"
+          text: "Book II finale, Maya! Ignore legitimate metrics on port `9100`. Use `ss -tln` and `ps aux` to find the **rogue high TCP port (`41500–48500`)** opened by Marrow's hidden beacon on `127.0.0.1`!"
+    briefing: text/attacker-briefing.md
+    debrief: text/attacker-debrief.md
+    hints:
+      - text/attacker-hint-1.md
+      - text/attacker-hint-2.md
+      - text/attacker-hint-3.md

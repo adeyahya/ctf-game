@@ -1,0 +1,1 @@
+Periksa isi seluruh file di `/etc/cron.d/` (`grep -rn '' /etc/cron.d/`) untuk menemukan file yang memanggil skrip di folder tersembunyi `/usr/local/lib/.sys-cache/`, lalu baca isi skrip tersebut untuk mengambil `IMPLANT_ID`.

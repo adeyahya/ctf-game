@@ -1,0 +1,5 @@
+=== BUREAU API AUDIT WORKSTATION (BOOK II · CH. 2) ===
+Target API  : http://target:8090
+Warrant acct: username=courier / password=vespera-courier-2026
+Wordlist    : /usr/share/wordlists/portal-keys.txt
+Tools ready : curl, jq, python3, nmap

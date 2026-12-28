@@ -1,0 +1,1 @@
+Di dalam commit yang dihapus pada branch sampingan tadi terdapat nilai `DROP_SHA256_PREFIX`. Hitung hash `sha256sum` untuk seluruh file tersembunyi `.drop-*.enc` di `/var/tmp` guna menemukan satu-satunya file yang cocok, lalu dekripsi file itu dengan `openssl` (cek format cipher di commit Git tadi).

@@ -5,9 +5,11 @@ import {
   type FlagResult,
   type LevelDetail,
   type LevelsResponse,
+  type Notebook,
   type RoleName,
   type Verdict,
 } from "./api";
+import type { Lang } from "./i18n";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,21 +22,40 @@ export const queryClient = new QueryClient({
 });
 
 export const queryKeys = {
-  levels: ["levels"] as const,
-  level: (id: string) => ["level", id] as const,
+  levels: (lang: Lang) => ["levels", lang] as const,
+  level: (id: string, lang: Lang) => ["level", id, lang] as const,
+  notebook: (role: RoleName) => ["notebook", role] as const,
 };
 
-export function levelsQueryOptions() {
+export function notebookQueryOptions(role: RoleName) {
   return queryOptions({
-    queryKey: queryKeys.levels,
-    queryFn: () => api<LevelsResponse>("/api/levels"),
+    queryKey: queryKeys.notebook(role),
+    queryFn: () => api<Notebook>(`/api/notebook?role=${role}`),
   });
 }
 
-export function levelQueryOptions(id: string) {
+export function useSaveNotebookMutation(role: RoleName) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (nb: Notebook) =>
+      api<Notebook>(`/api/notebook?role=${role}`, { method: "PUT", body: nb }),
+    onSuccess: (saved) => {
+      qc.setQueryData(queryKeys.notebook(role), saved);
+    },
+  });
+}
+
+export function levelsQueryOptions(lang: Lang) {
   return queryOptions({
-    queryKey: queryKeys.level(id),
-    queryFn: () => api<LevelDetail>(`/api/levels/${encodeURIComponent(id)}`),
+    queryKey: queryKeys.levels(lang),
+    queryFn: () => api<LevelsResponse>(`/api/levels?lang=${lang}`),
+  });
+}
+
+export function levelQueryOptions(id: string, lang: Lang) {
+  return queryOptions({
+    queryKey: queryKeys.level(id, lang),
+    queryFn: () => api<LevelDetail>(`/api/levels/${encodeURIComponent(id)}?lang=${lang}`),
   });
 }
 
@@ -48,8 +69,8 @@ export function useStartLevelMutation(levelId: string) {
       }),
     onSuccess: async () => {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.level(levelId) }),
-        qc.invalidateQueries({ queryKey: queryKeys.levels }),
+        qc.invalidateQueries({ queryKey: ["level", levelId] }),
+        qc.invalidateQueries({ queryKey: ["levels"] }),
       ]);
     },
   });
@@ -61,8 +82,8 @@ export function useStopLevelMutation(levelId: string) {
     mutationFn: () => api<{ ok: boolean }>("/api/stop", { method: "POST" }),
     onSuccess: async () => {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.level(levelId) }),
-        qc.invalidateQueries({ queryKey: queryKeys.levels }),
+        qc.invalidateQueries({ queryKey: ["level", levelId] }),
+        qc.invalidateQueries({ queryKey: ["levels"] }),
       ]);
     },
   });
@@ -75,42 +96,42 @@ export function useVerifyLevelMutation(levelId: string) {
       api<Verdict>(`/api/levels/${encodeURIComponent(levelId)}/verify`, { method: "POST" }),
     onSuccess: async () => {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.level(levelId) }),
-        qc.invalidateQueries({ queryKey: queryKeys.levels }),
+        qc.invalidateQueries({ queryKey: ["level", levelId] }),
+        qc.invalidateQueries({ queryKey: ["levels"] }),
       ]);
     },
   });
 }
 
-export function useSubmitFlagMutation(levelId: string) {
+export function useSubmitFlagMutation(levelId: string, lang: Lang) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (flag: string) =>
-      api<FlagResult>(`/api/levels/${encodeURIComponent(levelId)}/flag`, {
+    mutationFn: ({ flagId, flag }: { flagId?: string; flag: string }) =>
+      api<FlagResult>(`/api/levels/${encodeURIComponent(levelId)}/flag?lang=${lang}`, {
         method: "POST",
-        body: { flag },
+        body: { flagId, flag },
       }),
     onSuccess: async () => {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.level(levelId) }),
-        qc.invalidateQueries({ queryKey: queryKeys.levels }),
+        qc.invalidateQueries({ queryKey: ["level", levelId] }),
+        qc.invalidateQueries({ queryKey: ["levels"] }),
       ]);
     },
   });
 }
 
-export function useRevealHintMutation(levelId: string) {
+export function useRevealHintMutation(levelId: string, lang: Lang) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ role, nextIdx }: { role: RoleName; nextIdx: number }) =>
       api<{ hint: string }>(
-        `/api/levels/${encodeURIComponent(levelId)}/hints/${nextIdx}?role=${role}`,
+        `/api/levels/${encodeURIComponent(levelId)}/hints/${nextIdx}?role=${role}&lang=${lang}`,
         { method: "POST" },
       ),
     onSuccess: async () => {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.level(levelId) }),
-        qc.invalidateQueries({ queryKey: queryKeys.levels }),
+        qc.invalidateQueries({ queryKey: ["level", levelId] }),
+        qc.invalidateQueries({ queryKey: ["levels"] }),
       ]);
     },
   });
@@ -125,12 +146,12 @@ export function useCompleteLessonMutation(levelId: string) {
         { method: "POST" },
       ),
     onSuccess: async (res) => {
-      qc.setQueryData<LevelDetail>(queryKeys.level(levelId), (prev) =>
+      qc.setQueriesData<LevelDetail>({ queryKey: ["level", levelId] }, (prev) =>
         prev && prev.course
           ? { ...prev, course: { ...prev.course, lessonsDone: res.lessonsDone ?? [] } }
           : prev,
       );
-      await qc.invalidateQueries({ queryKey: queryKeys.levels });
+      await qc.invalidateQueries({ queryKey: ["levels"] });
     },
   });
 }

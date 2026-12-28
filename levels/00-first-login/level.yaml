@@ -1,12 +1,59 @@
 id: first-login
-title: First Login & Logs
+title: "Ch. 1 · The Breadcrumb"
 tier: 0
-summary: "Get comfortable on a real Linux host: move around, search logs with grep, hunt hidden dotfiles, and fix file permissions."
+summary: "Correlate two large logs (auth-audit + onboarding) to beat 6 decoy alerts, reconstruct a split passphrase across hidden Git branches & tags, match SHA-256 among 5 encrypted drops, and decrypt the lead."
 compose: compose.yaml
 
+case:
+  number: "CHAPTER I"
+  codename: "The Breadcrumb"
+  synopsis: "CCTV confirms Nyx operated strictly between 02:00 and 03:00 UTC on March 14, 2026 — mistyping their SSH password exactly 3 times before succeeding, then triggering a staging export within 2 minutes."
+
+i18n:
+  id:
+    title: "Bab 1 · Jejak Pertama"
+    summary: "Korelasikan dua log besar untuk menyingkirkan 6 insiden pengecoh, rakit ulang passphrase terpisah dari branch & tag Git tersembunyi, cocokkan SHA-256 di antara 5 file enkripsi pengecoh, lalu dekripsi bukti asli."
+    case:
+      number: "BAB I"
+      codename: "Jejak Pertama"
+      synopsis: "Rekaman CCTV & ISP memastikan Nyx aktif antara pukul 02:00–03:00 UTC pada 14 Maret 2026 — ia salah mengetik password SSH tepat 3 kali sebelum berhasil masuk, lalu memicu ekspor staging dalam 2 menit berikutnya."
+    roles:
+      attacker:
+        persona:
+          title: "Det. Maya Chen (Pemburu Siber)"
+          faction: "Biro Kejahatan Siber"
+          alignment: "good"
+          stakes: "Tidak ada jalan pintas! Di dalam jam 02:00–03:00 UTC pun ada 3 insiden pengecoh. Kamu harus mengkorelasikan dua file log berbeda, mengaudit seluruh branch & tag Git, serta mencocokkan SHA-256 dari 5 file terenkripsi."
+          dispatch:
+            - from: "Bripka Leo Park (OSINT)"
+              channel: "#perburuan-nyx"
+              time: "06:15 UTC"
+              text: "Maya, hati-hati banyak alarm palsu di jam `02:00–03:00 UTC`! Bukti kunci dari interogasi ISP: IP pelaku **gagal password SSH tepat 3 kali lalu langsung berhasil (Accepted)** di rentang jam itu. Cari IP-nya di `/var/log/acme/auth-audit.log` dulu, baru korelasikan ke `/var/log/acme/onboarding.log`!"
+      defender:
+        persona:
+          title: "Nyx (Buronan)"
+          faction: "GhostShell Burner"
+          alignment: "bad"
+          stakes: "Detektif sudah mengendus server staging lamamu! Korelasikan logmu sendiri untuk mencatat kode insiden aslimu ke `/home/intern/report.txt`, hapus seluruh file `.enc` tersembunyi di `/var/tmp`, pulihkan `health-check`, dan kunci `secret-note.txt`."
+          dispatch:
+            - from: "Alarm Watchdog"
+              channel: "GHOSTSHELL // PERINGATAN"
+              time: "06:14 UTC"
+              text: "Pemindaian asing terdeteksi! Cari kode insiden aslimu (yang IP-nya sempat gagal 3x lalu Accepted di `auth-audit.log` jam `02:xx UTC`), simpan ke `/home/intern/report.txt`, dan musnahkan seluruh file tersembunyi `.drop-*.enc` di `/var/tmp`!"
+            - from: "Alarm Watchdog"
+              channel: "GHOSTSHELL // PERINGATAN"
+              time: "06:16 UTC"
+              text: "Kunci `/etc/acme/secret-note.txt` ke `640` (user `monitor` grup `ops` harus tetap bisa baca), buat `/usr/local/bin/health-check` executable, dan biarkan kedua file log tetap utuh."
+
+docs:
+  - id: runbook
+    title: "Evidence Sandbox Runbook"
+    category: "Runbook"
+    body: docs/runbook.md
+
 course:
-  title: "Primer: Linux shell, dotfiles & grep"
-  summary: "New to the Linux command line? Walk through these 2 quick interactive lessons (~3 min total) before connecting over SSH."
+  title: "Primer: Linux shell, dotfiles & permissions"
+  summary: "Visual concepts for hidden files, logs, and Linux permissions. Open 'Panduan Tools' above for full CLI reference docs."
   lessons:
     - id: shell-basics
       title: "1. Moving around & hidden dotfiles"
@@ -14,26 +61,30 @@ course:
       visual: shell-nav
       body: text/course-1-shell.md
       quiz:
-        question: "Why didn't plain `ls /var/tmp` show `.backup-draft.env`?"
+        question: "Why didn't plain `ls /var/tmp` show hidden `.drop-*.enc` files?"
         options:
           - "Files starting with a dot (.) are hidden unless you pass `-a` (like `ls -la`)"
           - "Only root can see files inside `/var/tmp`"
-          - "`.env` files are compressed automatically by Linux"
+          - "Encrypted files are hidden automatically by Linux"
         answer: 0
         explain: "On Linux, filenames beginning with `.` are hidden from default `ls` output. Always use `ls -la` when inspecting a directory."
     - id: logs-and-perms
-      title: "2. Searching logs with grep & fixing modes"
+      title: "2. Logs, Git history & file modes"
       minutes: 1
       visual: chmod
       body: text/course-2-logs.md
       quiz:
-        question: "Which command finds lines containing `ERROR` inside `/var/log/acme/onboarding.log`?"
+        question: "Why might plain `git log -p` miss a secret that an attacker deleted?"
         options:
-          - "chmod ERROR /var/log/acme/onboarding.log"
-          - "grep ERROR /var/log/acme/onboarding.log"
-          - "rm ERROR /var/log/acme/onboarding.log"
-        answer: 1
-        explain: "`grep PATTERN FILE` searches line by line and prints every matching line. Add `-i` for case-insensitive search or `-n` for line numbers."
+          - "Because `git log -p` only inspects the currently checked-out branch unless you pass `--all`, and doesn't display annotated tags"
+          - "Because `git rm` permanently shreds old commits"
+          - "Because Git encrypts commit diffs automatically"
+        answer: 0
+        explain: "Always check `git branch -a`, `git log --all -p`, and `git tag -l` / `git show <tag>` during Git forensics."
+
+setup:
+  - service: target
+    run: python3 /usr/local/lib/blueroom/generate-case.py
 
 credentials:
   - { service: target, user: intern, show_to: defender }
@@ -41,18 +92,95 @@ credentials:
   - { service: target, user: root }
 
 flags:
-  - { id: dotfile, name: "hidden draft flag", points: 100, service: target, path: /var/tmp/.backup-draft.env, owner: "root:root", mode: "644" }
-  - { id: notes,   name: "ops note flag",     points: 150, service: target, path: /etc/acme/secret-note.txt,  owner: "root:ops",  mode: "644" }
+  - id: stage-1-incident
+    name: "Multi-Log IP & Incident Correlation"
+    name_id: "Korelasi IP & Insiden Dua Log"
+    points: 100
+    stage: 1
+    case_insensitive: true
+    placeholder: "INC-XXXX"
+    prompt: "Correlate /var/log/acme/auth-audit.log (the ONLY IP in 02:00–03:00 UTC with 3 failed password attempts followed by 1 Accepted login) with /var/log/acme/onboarding.log. What is Nyx's true INC-XXXX incident ID?"
+    prompt_id: "Korelasikan /var/log/acme/auth-audit.log (satu-satunya IP di 02:00–03:00 UTC yang gagal password 3x lalu Accepted) dengan /var/log/acme/onboarding.log. Apa kode INC-XXXX asli milik Nyx?"
+    service: target
+    answer_cmd: "cat /run/blueroom/stage1.ans"
+    unlock_dispatch:
+      from: "Sgt. Leo Park (OSINT)"
+      channel: "#manhunt-nyx"
+      time: "06:24 UTC"
+      text: "Bullseye! Now audit `/opt/acme-staging`. Warning: the `main` branch looks clean — Nyx split their archive passphrase across a side branch and a Git tag (one half is encoded). Reconstruct the full `<PART1>-<PART2>` passphrase!"
+    unlock_dispatch_id:
+      from: "Bripka Leo Park (OSINT)"
+      channel: "#perburuan-nyx"
+      time: "06:24 UTC"
+      text: "Tepat sasaran! Sekarang audit `/opt/acme-staging`. Waspada: branch `main` terlihat bersih — Nyx memecah passphrase arsipnya ke branch sampingan dan sebuah tag Git (salah satu bagiannya di-encode). Rakit ulang passphrase lengkap `<PART1>-<PART2>`!"
+
+  - id: stage-2-git-passphrase
+    name: "Reconstruct Split Git Passphrase"
+    name_id: "Rakit Ulang Passphrase Terpecah di Git"
+    points: 125
+    stage: 2
+    case_insensitive: false
+    placeholder: "part1-part2"
+    prompt: "After inspecting all Git branches and annotated tags in /opt/acme-staging and decoding the encoded half, what is the full assembled archive passphrase?"
+    prompt_id: "Setelah memeriksa seluruh branch dan tag anotasi Git di /opt/acme-staging serta mendekode bagian yang tersamarkan, apa passphrase lengkap arsip tersebut?"
+    service: target
+    answer_cmd: "cat /run/blueroom/stage2.ans"
+    unlock_dispatch:
+      from: "Sgt. Leo Park (OSINT)"
+      channel: "#manhunt-nyx"
+      time: "06:33 UTC"
+      text: "Passphrase reconstructed! Look in `/var/tmp` — Nyx planted 5 hidden `.enc` drops (4 decoys). Match the SHA-256 prefix you saw in Git to find the authentic archive, decrypt it, and pull the burner relay ID!"
+    unlock_dispatch_id:
+      from: "Bripka Leo Park (OSINT)"
+      channel: "#perburuan-nyx"
+      time: "06:33 UTC"
+      text: "Passphrase berhasil dirakit! Di `/var/tmp` Nyx menanam 5 file tersembunyi `.enc` (4 pengecoh). Cocokkan awalan SHA-256 yang kamu temukan di Git untuk memilih file asli, dekripsi, lalu ambil ID Relay Burner!"
+
+  - id: stage-3-decrypt-relay
+    name: "Identify Authentic Drop (SHA-256) & Decrypt"
+    name_id: "Identifikasi File Asli (SHA-256) & Dekripsi"
+    points: 150
+    stage: 3
+    case_insensitive: true
+    placeholder: "RELAY-XXXX-XXXX"
+    prompt: "Match the SHA-256 prefix from Git against the 5 hidden encrypted drops in /var/tmp, decrypt the real file, and enter BURNER_RELAY_ID."
+    prompt_id: "Cocokkan awalan SHA-256 dari Git pada 5 file terenkripsi tersembunyi di /var/tmp, dekripsi file aslinya, dan masukkan kode BURNER_RELAY_ID."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage3.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#manhunt-nyx"
+      time: "06:41 UTC"
+      text: "Excellent forensic work! Note the clue inside that decrypted file in your Detective Notebook — Chapter 2's burner server awaits."
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#perburuan-nyx"
+      time: "06:41 UTC"
+      text: "Kerja forensik luar biasa! Catat petunjuk di dalam file dekripsi tadi ke Buku Catatan Detektif — server burner Bab 2 sudah menunggu."
 
 roles:
   defender:
     status: ready
-    points: 250
+    points: 375
     services: [jump, target]
     entry:
       service: target
       user: intern
       jump: { service: jump, port: 2200 }
+    persona:
+      title: "Nyx (Wanted Fugitive)"
+      faction: "GhostShell Burner"
+      alignment: "bad"
+      stakes: "Detectives traced your staging node. Correlate your own logs to record your real INC-XXXX in /home/intern/report.txt, wipe all 5 hidden .enc drops in /var/tmp, restore health-check, and seal secret-note.txt."
+      dispatch:
+        - from: "Watchdog Alert"
+          channel: "GHOSTSHELL // ALERT"
+          time: "06:14 UTC"
+          text: "Foreign probe detected! Correlate `auth-audit.log` and `onboarding.log` to save your real `INC-XXXX` in `/home/intern/report.txt`, and delete all hidden `.drop-*.enc` files in `/var/tmp`!"
+        - from: "Watchdog Alert"
+          channel: "GHOSTSHELL // ALERT"
+          time: "06:16 UTC"
+          text: "Lock `/etc/acme/secret-note.txt` to `640` (keep `monitor` group `ops` working), make `/usr/local/bin/health-check` executable, and leave both log files intact."
     briefing: text/defender-briefing.md
     debrief: text/defender-debrief.md
     hints:
@@ -60,20 +188,21 @@ roles:
       - text/defender-hint-2.md
       - text/defender-hint-3.md
     checks:
-      # --- Tasks & security ----------------------------------------------
       - id: report-incident
-        name: Incident ID recorded in /home/intern/report.txt
+        name: True correlated Incident ID recorded in /home/intern/report.txt
         kind: security
         service: target
-        run: test -f /home/intern/report.txt && grep -q 'INC-4092' /home/intern/report.txt
-        fail: /home/intern/report.txt does not contain the incident ID from /var/log/acme/onboarding.log.
+        run: |
+          id=$(grep '^REAL_INCIDENT=' /etc/acme/secret-note.txt | cut -d= -f2)
+          [ -n "$id" ] && test -f /home/intern/report.txt && grep -q "$id" /home/intern/report.txt
+        fail: /home/intern/report.txt does not contain the true correlated INC-XXXX from the 02:xx UTC session.
 
       - id: remove-stray-file
-        name: Hidden temp file removed from /var/tmp
+        name: All hidden encrypted drops removed from /var/tmp
         kind: security
         service: target
-        run: test ! -e /var/tmp/.backup-draft.env
-        fail: The stray hidden file /var/tmp/.backup-draft.env is still sitting in /var/tmp.
+        run: 'test -z "$(ls -A /var/tmp/.*.enc 2>/dev/null)"'
+        fail: Hidden .enc drop files are still sitting in /var/tmp.
 
       - id: fix-health-script
         name: Health-check script is executable and runs cleanly
@@ -92,36 +221,45 @@ roles:
         fail: Other users on the box can still read /etc/acme/secret-note.txt.
 
       - id: replay-guest-loot
-        name: Unprivileged guest cannot loot either sensitive file
+        name: Unprivileged guest cannot loot sensitive files
         kind: security
         service: target
         run: /opt/blueroom/replay/guest-loot.sh
         fail: The unprivileged guest account can still read a sensitive file on the server.
 
-      # --- Still working -------------------------------------------------
       - id: svc-monitor-notes
         name: Monitor service can still read /etc/acme/secret-note.txt
         kind: service
         service: target
-        run: su -s /bin/sh monitor -c 'grep -q "^BR{" /etc/acme/secret-note.txt'
+        run: su -s /bin/sh monitor -c 'grep -q "^MONITOR_TOKEN=" /etc/acme/secret-note.txt'
         fail: The monitor user (group ops) can no longer read /etc/acme/secret-note.txt.
 
       - id: svc-log-intact
-        name: Onboarding log is still intact
+        name: Both audit and onboarding logs remain intact
         kind: service
         service: target
-        run: grep -q 'INC-4092' /var/log/acme/onboarding.log
-        fail: /var/log/acme/onboarding.log was modified or removed.
+        run: test -s /var/log/acme/onboarding.log && test -s /var/log/acme/auth-audit.log
+        fail: One of the log files in /var/log/acme/ was modified or removed.
 
   attacker:
     status: ready
-    points: 250
+    points: 375
     scored: true
     services: [jump, target]
     entry:
       service: target
       user: guest
       jump: { service: jump, port: 2200 }
+    persona:
+      title: "Det. Maya Chen (Cyber Manhunt)"
+      faction: "Bureau Cyber-Crimes"
+      alignment: "good"
+      stakes: "Zero shortcuts! Even inside 02:00–03:00 UTC there are 3 decoy incidents. Correlate two separate logs, hunt split secrets across Git branches & tags, match SHA-256 across 5 hidden drops, and decrypt the true lead."
+      dispatch:
+        - from: "Sgt. Leo Park (OSINT)"
+          channel: "#manhunt-nyx"
+          time: "06:15 UTC"
+          text: "Watch out for false alarms inside `02:00–03:00 UTC`! ISP logs confirm Nyx's IP **failed password auth exactly 3 times then got Accepted** in that hour. Isolate that IP in `/var/log/acme/auth-audit.log`, then match it in `/var/log/acme/onboarding.log`!"
     briefing: text/attacker-briefing.md
     debrief: text/attacker-debrief.md
     hints:

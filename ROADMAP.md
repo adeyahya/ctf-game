@@ -77,8 +77,9 @@ defender steps from `SOLUTION.md`.
 
 Each new level is a folder. Suggested order:
 
-- **Tier 0 *(Done)*:** `00-first-login` — first login and moving around, reading logs (`grep`), hidden dotfiles (`ls -la`), and permissions basics (`chmod +x`, `chmod 640`), playable on both Defender and Attacker sides with an interactive Learn primer.
+- **Tier 0 *(Done)*:** `00-first-login` (Case #00 — *The Vanished Auditor*): shell navigation, `grep`, hidden dotfiles, permissions basics, Field Manual, and Learn primer.
 - **Tier 2:**
+  - `02-follow-the-money` *(Done)* (Case #02 — *Follow the Money*): money-laundering investigation using `sqlite3` (SQL structuring/smurfing queries) + `jq` (JSONL wire logs) + evidence permission lockdown.
   - a stray listening service: find it with `ss -tlnp` and bind it to localhost
   - firewall with `nftables` (needs `cap_add: [NET_ADMIN]`)
 - **Tier 3 (incident response):**

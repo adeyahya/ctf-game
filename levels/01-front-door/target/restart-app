@@ -1,3 +1,8 @@
-#!/bin/sh
-# Restarts the application. CI runs this as root via sudo after each release.
-echo "app restarted at $(date -u +%H:%M:%S)"
+#!/usr/bin/env python3
+import sys
+
+sys.path.append("/usr/local/lib/blueroom")
+import appctl
+
+if __name__ == "__main__":
+    appctl.restart()

@@ -1,0 +1,5 @@
+
+  Meridian Settlement Snapshot — Case #02 (Follow the Money)
+  Database: /var/lib/ledger/transactions.db  (use: sqlite3)
+  API Logs: /var/log/ledger/wire-api.jsonl   (use: jq)
+

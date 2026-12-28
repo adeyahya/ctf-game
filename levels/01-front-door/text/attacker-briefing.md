@@ -1,16 +1,13 @@
-## Situation
+## Chapter 2 Mission: Auditing the Burner Box (Det. Maya Chen)
 
-You've been hired to test ACME Widgets' new app server before it goes live. You have written permission to attack **one host only**: `target`, on the same internal lab network as your workstation.
+The decrypted handoff from Chapter 1 points straight to Nyx's offshore burner node (`target`). You are starting on an isolated forensic workstation on the same internal lab network.
 
-You start on your own **workstation**. Connect using the SSH command and password in the connection panel.
+> **No `BR{...}` shortcuts:** Each stage requires genuine security analysis and unlocks the next dispatch in the story.
 
-## Workstation
+### Case Context
+- Chapter 1's archive revealed a legacy **Apache/2.4.49** static asset proxy on a non-standard port.
+- Nyx also left behind an exposed SSH key backup and an unsafe `sudoers` environment rule.
 
-The lab network has no internet access. Your workstation already has common recon and testing tools installed (`nmap`, `hydra`, `sshpass`, `nc`, `curl`, `python3`, `jq`) along with wordlists in `/usr/share/wordlists/`.
-
-## Objectives
-
-- Capture **deploy's flag** in `/home/deploy/flag.txt`.
-- Capture **root's flag** in `/root/flag.txt`.
-
-Flags look like `BR{...}` and change every time the level starts. Paste them into the form to score.
+### Progressive Stages
+1. **Stage 1:** Enumerate open services on `target`, review **Files → Security Reference**, and retrieve `NODE_SERIAL` from `/etc/blueroom/build-meta.conf`.
+2. **Stage 2 & 3:** Unlock automatically as you verify each piece of evidence. Remember to record the laundering rule from `/root/nyx-vault.json` in your **Notebook** for Chapter 3!

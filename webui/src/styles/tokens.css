@@ -3,48 +3,54 @@
 /*
  * Blue Room design tokens + shadcn/ui theme mapping.
  * All raw colour values live strictly in this file.
- * Deliberate palette: cool slate surfaces + cobalt (Defender), rust (Attacker), teal (Learn).
+ * Deliberate palette: Tactical Noir Casebook Workstation
+ *   - BureauOS (Hunter / defender token): deep steel-slate + cobalt + emerald telemetry
+ *   - GhostShell (Fugitive / attacker token): warm charcoal obsidian + oxidized rust-amber
+ *   - Tool Docs & Learning (learn token): crisp archival teal
  */
 
 :root {
   --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Light palette (custom Blue Room slate, crisp readability) */
-  --background: #eef0f3;
-  --foreground: #12171e;
-  --card: #ffffff;
-  --card-foreground: #12171e;
+  /* Light palette (archival dossier paper + cool steel chrome) */
+  --background: #e8ecf1;
+  --foreground: #111822;
+  --card: #fafbfd;
+  --card-foreground: #111822;
   --popover: #ffffff;
-  --popover-foreground: #12171e;
-  --muted: #f6f7f9;
-  --muted-foreground: #54606e;
-  --code-bg: #e7ebf0;
-  --border: #d5dbe3;
-  --input: #cfd6df;
+  --popover-foreground: #111822;
+  --muted: #eef2f6;
+  --muted-foreground: #4c5868;
+  --code-bg: #e4e9f0;
+  --border: #cfd7e2;
+  --input: #c4cedb;
   --ring: #1d5bb8;
+  --grid-dot: rgba(17, 24, 34, 0.08);
+  --window-shadow: 0 2px 10px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.08);
+  --chrome: #f1f4f8;
 
   /* Role & status accents */
-  --defender: #1d5bb8;
-  --defender-soft: #e3ecf9;
-  --attacker: #a33b14;
-  --attacker-soft: #f8e7df;
-  --learn: #0f766e;
-  --learn-soft: #dff3f0;
+  --defender: #1a56b0;
+  --defender-soft: #e1ecfc;
+  --attacker: #b24016;
+  --attacker-soft: #fae7de;
+  --learn: #0c756c;
+  --learn-soft: #dcf4f1;
 
-  --pass: #18794a;
-  --pass-soft: #e0f2e8;
-  --fail: #c3262b;
-  --fail-soft: #fbe5e5;
-  --draft: #8a5a00;
-  --draft-soft: #fbf0d9;
+  --pass: #157a4b;
+  --pass-soft: #ddf4e7;
+  --fail: #c2252b;
+  --fail-soft: #fce4e4;
+  --draft: #925c00;
+  --draft-soft: #fcf0d6;
 
   --primary: var(--defender);
   --primary-foreground: #ffffff;
-  --secondary: #f5f6f8;
-  --secondary-foreground: #14181d;
-  --accent-surface: #e6e9ed;
-  --accent-foreground: #14181d;
+  --secondary: #eef2f6;
+  --secondary-foreground: #111822;
+  --accent-surface: #e3e8ef;
+  --accent-foreground: #111822;
   --destructive: var(--fail);
   --destructive-foreground: #ffffff;
 
@@ -53,8 +59,8 @@
   --role-accent-soft: var(--defender-soft);
   --on-accent: #ffffff;
 
-  /* Radii & SVG motion tokens */
-  --radius: 0.5rem;
+  /* Crisp tactical workstation corners (6px) & SVG motion tokens */
+  --radius: 0.375rem;
   --stroke-thin: 1.25px;
   --stroke-base: 2px;
   --stroke-bold: 2.75px;
@@ -70,84 +76,113 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #0e1115;
-    --foreground: #e5e8ec;
-    --card: #161a20;
-    --card-foreground: #e5e8ec;
-    --popover: #161a20;
-    --popover-foreground: #e5e8ec;
-    --muted: #12151a;
-    --muted-foreground: #98a2ae;
-    --code-bg: #20262e;
-    --border: #2a313a;
-    --input: #2a313a;
-    --ring: #73a7ff;
+    --background: #0a0e14;
+    --foreground: #e6ecf4;
+    --card: #121821;
+    --card-foreground: #e6ecf4;
+    --popover: #161d27;
+    --popover-foreground: #e6ecf4;
+    --muted: #0e131b;
+    --muted-foreground: #96a4b8;
+    --code-bg: #19222e;
+    --border: #253040;
+    --input: #2b384a;
+    --ring: #68a3ff;
+    --grid-dot: rgba(148, 163, 184, 0.09);
+    --window-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --chrome: #161e29;
 
-    --defender: #73a7ff;
-    --defender-soft: #172438;
-    --attacker: #ff8f63;
-    --attacker-soft: #34201a;
-    --learn: #4fd1c5;
-    --learn-soft: #122c2b;
+    --defender: #68a3ff;
+    --defender-soft: #14253e;
+    --attacker: #f48653;
+    --attacker-soft: #331e16;
+    --learn: #45d1c4;
+    --learn-soft: #102d2c;
 
-    --pass: #4cc38a;
-    --pass-soft: #11291d;
-    --fail: #ff6b6b;
-    --fail-soft: #331818;
-    --draft: #f0b54a;
-    --draft-soft: #2f2412;
+    --pass: #47c98b;
+    --pass-soft: #102a1e;
+    --fail: #ff6b72;
+    --fail-soft: #34171a;
+    --draft: #f2b84b;
+    --draft-soft: #30230f;
 
     --primary: var(--defender);
-    --primary-foreground: #0e1115;
-    --secondary: #1c222b;
-    --secondary-foreground: #e5e8ec;
-    --accent-surface: #20262e;
-    --accent-foreground: #e5e8ec;
+    --primary-foreground: #0a0e14;
+    --secondary: #19222e;
+    --secondary-foreground: #e6ecf4;
+    --accent-surface: #1e2836;
+    --accent-foreground: #e6ecf4;
     --destructive: var(--fail);
-    --destructive-foreground: #0e1115;
+    --destructive-foreground: #0a0e14;
 
-    --on-accent: #0e1115;
+    --on-accent: #0a0e14;
   }
 }
 
 :root[data-theme="dark"] {
-  --background: #0e1115;
-  --foreground: #e5e8ec;
-  --card: #161a20;
-  --card-foreground: #e5e8ec;
-  --popover: #161a20;
-  --popover-foreground: #e5e8ec;
-  --muted: #12151a;
-  --muted-foreground: #98a2ae;
-  --code-bg: #20262e;
-  --border: #2a313a;
-  --input: #2a313a;
-  --ring: #73a7ff;
+  --background: #0a0e14;
+  --foreground: #e6ecf4;
+  --card: #121821;
+  --card-foreground: #e6ecf4;
+  --popover: #161d27;
+  --popover-foreground: #e6ecf4;
+  --muted: #0e131b;
+  --muted-foreground: #96a4b8;
+  --code-bg: #19222e;
+  --border: #253040;
+  --input: #2b384a;
+  --ring: #68a3ff;
+  --grid-dot: rgba(148, 163, 184, 0.09);
+  --window-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --chrome: #161e29;
 
-  --defender: #73a7ff;
-  --defender-soft: #172438;
-  --attacker: #ff8f63;
-  --attacker-soft: #34201a;
-  --learn: #4fd1c5;
-  --learn-soft: #122c2b;
+  --defender: #68a3ff;
+  --defender-soft: #14253e;
+  --attacker: #f48653;
+  --attacker-soft: #331e16;
+  --learn: #45d1c4;
+  --learn-soft: #102d2c;
 
-  --pass: #4cc38a;
-  --pass-soft: #11291d;
-  --fail: #ff6b6b;
-  --fail-soft: #331818;
-  --draft: #f0b54a;
-  --draft-soft: #2f2412;
+  --pass: #47c98b;
+  --pass-soft: #102a1e;
+  --fail: #ff6b72;
+  --fail-soft: #34171a;
+  --draft: #f2b84b;
+  --draft-soft: #30230f;
 
   --primary: var(--defender);
-  --primary-foreground: #0e1115;
-  --secondary: #1c222b;
-  --secondary-foreground: #e5e8ec;
-  --accent-surface: #20262e;
-  --accent-foreground: #e5e8ec;
+  --primary-foreground: #0a0e14;
+  --secondary: #19222e;
+  --secondary-foreground: #e6ecf4;
+  --accent-surface: #1e2836;
+  --accent-foreground: #e6ecf4;
   --destructive: var(--fail);
-  --destructive-foreground: #0e1115;
+  --destructive-foreground: #0a0e14;
 
-  --on-accent: #0e1115;
+  --on-accent: #0a0e14;
+}
+
+/* Distinct GhostShell Linux dark surface tint when playing as Fugitive */
+:root[data-theme="dark"] [data-role="attacker"] {
+  --background: #100c0b;
+  --card: #191311;
+  --muted: #140f0d;
+  --chrome: #1f1714;
+  --border: #342621;
+  --code-bg: #241b18;
+  --grid-dot: rgba(244, 134, 83, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-role="attacker"] {
+    --background: #100c0b;
+    --card: #191311;
+    --muted: #140f0d;
+    --chrome: #1f1714;
+    --border: #342621;
+    --code-bg: #241b18;
+    --grid-dot: rgba(244, 134, 83, 0.08);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -171,6 +206,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-code-bg: var(--code-bg);
+  --color-chrome: var(--chrome);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

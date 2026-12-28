@@ -1,0 +1,3 @@
+=== VESPERA PORTAL HOST (BOOK II · CH. 2) ===
+API daemon : http://127.0.0.1:8090
+Config     : /etc/portal/security.conf (live-reloaded per request)

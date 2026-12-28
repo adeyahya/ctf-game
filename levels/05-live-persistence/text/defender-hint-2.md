@@ -1,0 +1,1 @@
+Jalankan `openssl verify -CAfile /etc/ssl/vespera/ca.crt /etc/ssl/vespera/node-*.crt` — hanya 1 yang `OK`. Hapus 4 sertifikat lain yang gagal verifikasi dengan `sudo rm`, jangan sentuh `ca.crt` maupun sertifikat yang `OK`!

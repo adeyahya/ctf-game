@@ -20,11 +20,26 @@ type Room struct {
 	Players []string `json:"players"`
 }
 
+// Clue is a structured lead pinned by the player in their detective notebook.
+type Clue struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Value   string `json:"value"`
+	Chapter string `json:"chapter,omitempty"`
+}
+
+// Notebook stores manual notes and pinned clues per side (POV).
+type Notebook struct {
+	Content string `json:"content"`
+	Clues   []Clue `json:"clues"`
+}
+
 // Player is a person at the keyboard.
 type Player struct {
-	ID       string                    `json:"id"`
-	Name     string                    `json:"name"`
-	Progress map[string]*LevelProgress `json:"progress"` // by level id
+	ID        string                       `json:"id"`
+	Name      string                       `json:"name"`
+	Progress  map[string]*LevelProgress    `json:"progress"` // by level id
+	Notebooks map[level.RoleName]*Notebook `json:"notebooks,omitempty"`
 }
 
 // LevelProgress is one player's record for one level, per role and course.
@@ -35,11 +50,12 @@ type LevelProgress struct {
 
 // RoleProgress is what a player has done on one side of a level.
 type RoleProgress struct {
-	Completed   bool      `json:"completed"`
-	CompletedAt time.Time `json:"completedAt,omitempty"`
-	Score       int       `json:"score"`
-	FlagsFound  []string  `json:"flagsFound"`
-	HintsShown  int       `json:"hintsShown"`
+	Completed     bool      `json:"completed"`
+	CompletedAt   time.Time `json:"completedAt,omitempty"`
+	Score         int       `json:"score"`
+	FlagsFound    []string  `json:"flagsFound"`
+	HintsShown    int       `json:"hintsShown"`
+	WrongAttempts int       `json:"wrongAttempts,omitempty"`
 }
 
 // Instance is a running copy of a level. Its secrets live only here and in
@@ -68,8 +84,13 @@ const (
 
 func newState() *State {
 	return &State{
-		Rooms:   map[string]*Room{soloRoom: {ID: soloRoom, Players: []string{soloPlayer}}},
-		Players: map[string]*Player{soloPlayer: {ID: soloPlayer, Name: "You", Progress: map[string]*LevelProgress{}}},
+		Rooms: map[string]*Room{soloRoom: {ID: soloRoom, Players: []string{soloPlayer}}},
+		Players: map[string]*Player{soloPlayer: {
+			ID:        soloPlayer,
+			Name:      "You",
+			Progress:  map[string]*LevelProgress{},
+			Notebooks: map[level.RoleName]*Notebook{},
+		}},
 	}
 }
 
@@ -114,6 +135,22 @@ func (st *State) levelProgress(playerID, levelID string) *LevelProgress {
 		lp.Roles = map[level.RoleName]*RoleProgress{}
 	}
 	return lp
+}
+
+func (st *State) notebook(playerID string, role level.RoleName) *Notebook {
+	p := st.Players[playerID]
+	if p.Notebooks == nil {
+		p.Notebooks = map[level.RoleName]*Notebook{}
+	}
+	nb := p.Notebooks[role]
+	if nb == nil {
+		nb = &Notebook{Clues: []Clue{}}
+		p.Notebooks[role] = nb
+	}
+	if nb.Clues == nil {
+		nb.Clues = []Clue{}
+	}
+	return nb
 }
 
 func (st *State) roleProgress(playerID, levelID string, role level.RoleName) *RoleProgress {

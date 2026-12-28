@@ -1,0 +1,1 @@
+Jalankan `sudo -l` sebagai `deploy` dan baca kode `/usr/local/bin/restart-app`. Perhatikan bahwa `sudoers` mempertahankan `PYTHONPATH`, sementara skrip tersebut memakai `sys.path.append(...)` sebelum melakukan `import appctl`. Di Python, direktori di `PYTHONPATH` selalu diprioritaskan lebih dulu sebelum `sys.path.append`.

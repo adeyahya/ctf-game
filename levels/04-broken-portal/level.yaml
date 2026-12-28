@@ -1,0 +1,241 @@
+id: broken-portal
+book: 2
+title: "Ch. 2 · The Broken Portal"
+tier: 4
+summary: "OWASP API Security in action: audit IDOR (Broken Object-Level Auth), offline SHA-256 weak JWT HS256 secret verification, and paginated audit-log correlation on a live REST API."
+compose: compose.yaml
+
+case:
+  number: "BOOK II · CH. II"
+  codename: "The Broken Portal"
+  synopsis: "The cleartext HTTP relay from Chapter 1 exposed Vespera's internal logistics API (target:8090). Armed with a seized low-privilege courier account, audit its access controls and JWT signing boundaries."
+
+i18n:
+  id:
+    title: "Bab 2 · Gerbang API Retak"
+    summary: "Keamanan Web & API (OWASP): audit celah IDOR (Broken Object-Level Auth), verifikasi kunci JWT HS256 lemah lewat SHA-256 offline, dan korelasi log audit berhalaman pada REST API aktif."
+    case:
+      number: "BUKU II · BAB II"
+      codename: "Gerbang API Retak"
+      synopsis: "Trafik HTTP di Bab 1 membocorkan portal REST API internal Vespera (`target:8090`). Berbekal akun kurir berhak rendah hasil penyitaan, audit celah kontrol akses dan tanda tangan JWT portal tersebut."
+    roles:
+      attacker:
+        persona:
+          title: "Det. Maya Chen (Pemburu Siber)"
+          faction: "Biro Kejahatan Siber"
+          alignment: "good"
+          stakes: "Surat perintah memberi akses akun `courier` (`vespera-courier-2026`) ke `http://target:8090`. Audit celah IDOR pada `/api/shipments/<id>`, cek endpoint diagnostik & kunci JWT HS256, lalu korelasikan log audit berhalaman untuk melacak server inti Marrow!"
+          dispatch:
+            - from: "Analis Web · Dimas"
+              channel: "#operasi-vespera"
+              time: "03:05 UTC"
+              text: "Portal internal Vespera hidup di `http://target:8090`! Cek `/api/docs`, login sebagai `courier` (`vespera-courier-2026`) untuk mendapat Bearer JWT, lalu uji apakah `/api/shipments/<id>` benar-benar mengecek pemilik pengiriman (rentang ID `1000..1064`)!"
+      defender:
+        persona:
+          title: "Marrow (Arsitek Vespera)"
+          faction: "GhostShell Network"
+          alignment: "bad"
+          stakes: "Detektif menyita akun `courier` dan sedang mengaudit portal API-mu! Perbaiki `/etc/portal/security.conf` (aktifkan owner check, matikan debug endpoint, rotasi JWT_SECRET kuat >=32 karakter) dan kunci file ke `640` tanpa memutus login kurir!"
+          dispatch:
+            - from: "Marrow (SecOps Darurat)"
+              channel: "GHOSTSHELL // PORTAL-API"
+              time: "03:04 UTC"
+              text: "Akun `courier` bocor! Edit `/etc/portal/security.conf` (otomatis terbaca ulang per request): set `ENFORCE_OWNER_CHECK=yes`, `ENABLE_DEBUG_STATUS=no`, ganti `JWT_SECRET` dengan string acak >=32 karakter, lalu `chmod 640 /etc/portal/security.conf`!"
+            - from: "Watchdog Portal"
+              channel: "GHOSTSHELL // PORTAL-API"
+              time: "03:06 UTC"
+              text: "Pastikan `/api/health` tetap 200 OK, dan akun `courier` tetap bisa login serta membaca shipment MILIKNYA SENDIRI."
+
+docs:
+  - id: api-spec
+    title: "Vespera Portal API & Security Notes"
+    category: "API"
+    body: docs/api-spec.md
+
+setup:
+  - service: target
+    run: python3 /usr/local/sbin/generate-case.py
+
+credentials:
+  - { service: target,      user: secops, show_to: defender }
+  - { service: target,      user: root }
+  - { service: workstation, user: player, show_to: attacker }
+
+flags:
+  - id: stage-1-idor-dispatch
+    name: "Audit Broken Object-Level Auth (IDOR)"
+    name_id: "Audit Celah IDOR pada /api/shipments/<id>"
+    points: 150
+    stage: 1
+    case_insensitive: true
+    placeholder: "DSP-XXXX-XXXX"
+    prompt: "Log in as courier (vespera-courier-2026) at http://target:8090/api/login, then audit /api/shipments/<id> across IDs 1000..1064 to locate Marrow's shipment. What is its dispatch_ref?"
+    prompt_id: "Login sebagai courier (vespera-courier-2026) ke http://target:8090/api/login, lalu audit /api/shipments/<id> di rentang 1000..1064 untuk menemukan kiriman milik marrow. Apa nilai dispatch_ref-nya?"
+    service: target
+    answer_cmd: "cat /run/blueroom/stage1.ans"
+    unlock_dispatch:
+      from: "Web Analyst Dimas"
+      channel: "#op-vespera"
+      time: "03:18 UTC"
+      text: "IDOR confirmed! Notice `/api/docs` also lists `/api/status/debug` — check what it exposes! Match `jwt_key_sha256` against `/usr/share/wordlists/portal-keys.txt`, sign a valid HS256 JWT with `role: auditor`, query `/api/auditor/records`, and grab Marrow's active `clearance_code`!"
+    unlock_dispatch_id:
+      from: "Analis Web · Dimas"
+      channel: "#operasi-vespera"
+      time: "03:18 UTC"
+      text: "IDOR terkonfirmasi! Lihat `/api/docs` — ada endpoint `/api/status/debug` yang terbuka! Cocokkan `jwt_key_sha256` dengan `/usr/share/wordlists/portal-keys.txt` memakai Python `hashlib`, buat token JWT HS256 dengan `role: auditor`, akses `/api/auditor/records`, dan ambil `clearance_code` aktif milik `marrow`!"
+
+  - id: stage-2-jwt-clearance
+    name: "Audit Weak HS256 JWT Secret & Auditor Endpoint"
+    name_id: "Audit Kunci JWT HS256 Lemah & Endpoint Auditor"
+    points: 175
+    stage: 2
+    case_insensitive: true
+    placeholder: "CLR-XXXXXX"
+    prompt: "Recover the weak HS256 JWT secret via /api/status/debug + /usr/share/wordlists/portal-keys.txt, sign an auditor JWT, query /api/auditor/records, and enter Marrow's active clearance_code."
+    prompt_id: "Identifikasi secret HS256 lemah lewat /api/status/debug + /usr/share/wordlists/portal-keys.txt, tanda tangani JWT ber-role auditor, buka /api/auditor/records, dan masukkan clearance_code aktif milik marrow."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage2.ans"
+    unlock_dispatch:
+      from: "Web Analyst Dimas"
+      channel: "#op-vespera"
+      time: "03:29 UTC"
+      text: "Auditor access verified! Now iterate through all 5 pages of `/api/auditor/audit-log?page=1..5` and correlate the ONE event matching BOTH your Stage 1 `dispatch_ref` AND Stage 2 `clearance_code` to reveal Marrow's live cluster node (`NODE-VSP-XXXX`)!"
+    unlock_dispatch_id:
+      from: "Analis Web · Dimas"
+      channel: "#operasi-vespera"
+      time: "03:29 UTC"
+      text: "Akses auditor terbuka! Sekarang telusuri seluruh 5 halaman `/api/auditor/audit-log?page=1..5` dan cari SATU event yang cocok dengan `dispatch_ref` Tahap 1 SEKALIGUS `clearance_code` Tahap 2 untuk mengungkap kode server inti Marrow (`NODE-VSP-XXXX`)!"
+
+  - id: stage-3-audit-node
+    name: "Correlate Paginated Audit Logs"
+    name_id: "Korelasi Log Audit Berhalaman (5 Halaman)"
+    points: 175
+    stage: 3
+    case_insensitive: true
+    placeholder: "NODE-VSP-XXXX"
+    prompt: "Across pages 1..5 of /api/auditor/audit-log, find the event matching BOTH your Stage 1 dispatch_ref and Stage 2 clearance_code. What is its cluster_node?"
+    prompt_id: "Di antara halaman 1..5 dari /api/auditor/audit-log, temukan event yang cocok dengan dispatch_ref Tahap 1 DAN clearance_code Tahap 2. Apa nilai cluster_node-nya?"
+    service: target
+    answer_cmd: "cat /run/blueroom/stage3.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#op-vespera"
+      time: "03:39 UTC"
+      text: "We found Marrow's live persistence host! Proceed to Book II · Chapter 3 (Ghost in Memory) for final live incident response and PKI takedown!"
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#operasi-vespera"
+      time: "03:39 UTC"
+      text: "Server inti Marrow ditemukan! Lanjut ke Buku II · Bab 3 (Hantu di Memori) untuk respons insiden langsung dan takedown PKI!"
+
+roles:
+  defender:
+    status: ready
+    points: 500
+    services: [jump, target, workstation]
+    entry:
+      service: target
+      user: secops
+      jump: { service: jump, port: 2204 }
+    persona:
+      title: "Marrow (Vespera Architect)"
+      faction: "GhostShell Network"
+      alignment: "bad"
+      stakes: "Investigators seized a courier login to your API portal. Patch /etc/portal/security.conf (enable owner checks, disable debug status, rotate to a strong 32+ char JWT secret, chmod 640) without breaking courier login or /api/health."
+      dispatch:
+        - from: "Marrow (Emergency SecOps)"
+          channel: "GHOSTSHELL // PORTAL-API"
+          time: "03:04 UTC"
+          text: "Courier creds leaked! Update `/etc/portal/security.conf`: `ENFORCE_OWNER_CHECK=yes`, `ENABLE_DEBUG_STATUS=no`, strong `JWT_SECRET` (>=32 chars), and `chmod 640 /etc/portal/security.conf`."
+        - from: "Portal Watchdog"
+          channel: "GHOSTSHELL // PORTAL-API"
+          time: "03:06 UTC"
+          text: "Keep `/api/health` returning 200 OK and `courier` able to log in and read their OWN shipment."
+    briefing: text/defender-briefing.md
+    debrief: text/defender-debrief.md
+    hints:
+      - text/defender-hint-1.md
+      - text/defender-hint-2.md
+    checks:
+      - id: fix-idor
+        name: IDOR blocked — courier cannot read Marrow's shipment
+        kind: security
+        service: target
+        run: |
+          pw=$(jq -r .courier_password /opt/blueroom/portal-meta.json)
+          msid=$(jq -r .marrow_sid /opt/blueroom/portal-meta.json)
+          tok=$(curl -sf -X POST http://127.0.0.1:8090/api/login -H 'Content-Type: application/json' -d "{\"username\":\"courier\",\"password\":\"$pw\"}" | jq -r .token)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $tok" "http://127.0.0.1:8090/api/shipments/$msid")
+          [ "$code" = "403" ]
+        fail: courier can still read Marrow's shipment (set ENFORCE_OWNER_CHECK=yes in /etc/portal/security.conf).
+
+      - id: disable-debug
+        name: Debug endpoint /api/status/debug returns 403 Forbidden
+        kind: security
+        service: target
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/api/status/debug)
+          [ "$code" = "403" ]
+        fail: /api/status/debug is still exposed (set ENABLE_DEBUG_STATUS=no in /etc/portal/security.conf).
+
+      - id: rotate-jwt-secret
+        name: JWT_SECRET rotated to a strong secret (>= 32 chars, not in wordlist)
+        kind: security
+        service: target
+        run: |
+          sec=$(grep '^JWT_SECRET=' /etc/portal/security.conf | cut -d= -f2-)
+          [ "${#sec}" -ge 32 ] && ! grep -Fxq "$sec" /usr/local/lib/portal/portal-keys.txt
+        fail: JWT_SECRET in /etc/portal/security.conf must be at least 32 characters and not from the weak wordlist.
+
+      - id: conf-perms
+        name: /etc/portal/security.conf is not world-readable
+        kind: security
+        service: target
+        run: |
+          f=/etc/portal/security.conf
+          [ -f "$f" ] && [ $(( $(stat -c %a "$f") % 10 )) -eq 0 ] && ! su -s /bin/sh nobody -c "cat $f" >/dev/null 2>&1
+        fail: /etc/portal/security.conf is still world-readable (try sudo chmod 640 /etc/portal/security.conf).
+
+      - id: svc-health
+        name: Portal /api/health still responds 200 OK
+        kind: service
+        service: target
+        run: curl -sf http://127.0.0.1:8090/api/health | grep -q '"ok"'
+        fail: Portal /api/health is no longer responding.
+
+      - id: svc-courier-own
+        name: courier can still log in and read their own shipment
+        kind: service
+        service: target
+        run: |
+          pw=$(jq -r .courier_password /opt/blueroom/portal-meta.json)
+          csid=$(jq -r .courier_sid /opt/blueroom/portal-meta.json)
+          tok=$(curl -sf -X POST http://127.0.0.1:8090/api/login -H 'Content-Type: application/json' -d "{\"username\":\"courier\",\"password\":\"$pw\"}" | jq -r .token)
+          curl -sf -H "Authorization: Bearer $tok" "http://127.0.0.1:8090/api/shipments/$csid" | jq -er '.owner == "courier"' >/dev/null
+        fail: courier can no longer log in or read their own shipment (check /etc/portal/security.conf ownership root:portal and mode 640).
+
+  attacker:
+    status: ready
+    points: 500
+    scored: true
+    services: [jump, target, workstation]
+    entry:
+      service: workstation
+      user: player
+      jump: { service: jump, port: 2204 }
+    persona:
+      title: "Det. Maya Chen (Cyber Manhunt)"
+      faction: "Bureau Cyber-Crimes"
+      alignment: "good"
+      stakes: "You have court-authorized courier creds (`courier` / `vespera-courier-2026`) for `http://target:8090`. Audit IDOR access control, weak HS256 JWT signing via `/api/status/debug`, and paginated audit logs to locate Marrow's live host."
+      dispatch:
+        - from: "Web Analyst Dimas"
+          channel: "#op-vespera"
+          time: "03:05 UTC"
+          text: "Vespera's portal is live at `http://target:8090`! Check `/api/docs`, log in as `courier` (`vespera-courier-2026`) to get a Bearer JWT, and test whether `/api/shipments/<id>` enforces object ownership across IDs `1000..1064`!"
+    briefing: text/attacker-briefing.md
+    debrief: text/attacker-debrief.md
+    hints:
+      - text/attacker-hint-1.md
+      - text/attacker-hint-2.md
+      - text/attacker-hint-3.md

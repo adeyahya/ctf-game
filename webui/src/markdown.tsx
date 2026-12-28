@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 
-function CodeBlock({ code }: { code: string }) {
+function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -12,19 +12,31 @@ function CodeBlock({ code }: { code: string }) {
   };
 
   return (
-    <div className="code-block group">
+    <div className="code-block">
+      <div className="code-block-header">
+        <span>{lang || "shell"}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          aria-label={copied ? "Copied command" : "Copy command"}
+          className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground transition-colors cursor-pointer hover:bg-accent hover:text-foreground"
+        >
+          {copied ? (
+            <>
+              <Check className="size-3 text-pass" />
+              <span className="text-pass">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="size-3" />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
       <pre>
         <code>{code}</code>
       </pre>
-      <button
-        type="button"
-        onClick={handleCopy}
-        aria-label={copied ? "Copied command" : "Copy command"}
-        title={copied ? "Copied" : "Copy"}
-        className="absolute top-1.5 right-1.5 inline-flex size-7 items-center justify-center rounded-sm border border-border bg-card/90 text-muted-foreground opacity-80 transition-all cursor-pointer hover:bg-card hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {copied ? <Check className="size-3.5 text-pass" /> : <Copy className="size-3.5" />}
-      </button>
     </div>
   );
 }
@@ -54,8 +66,8 @@ export function renderInline(src: string): ReactNode[] {
   return nodes;
 }
 
-// Renders the small Markdown subset level authors use (headings, lists, copyable
-// code fences, paragraphs, inline code, bold, italic) directly as React elements.
+// Renders clean documentation-grade Markdown: h1/h2/h3, callout blockquotes,
+// horizontal rules, ordered/unordered lists, and copyable labeled code blocks.
 export function Markdown({ src, className = "prose" }: { src: string; className?: string }) {
   const lines = src.replace(/\r/g, "").split("\n");
   const blocks: ReactNode[] = [];
@@ -64,20 +76,45 @@ export function Markdown({ src, className = "prose" }: { src: string; className?
 
   while (i < lines.length) {
     const line = lines[i];
+
     if (line.startsWith("```")) {
+      const lang = line.slice(3).trim();
       const code: string[] = [];
       for (i++; i < lines.length && !lines[i].startsWith("```"); i++) {
         code.push(lines[i]);
       }
       i++;
-      blocks.push(<CodeBlock key={key++} code={code.join("\n")} />);
+      blocks.push(<CodeBlock key={key++} code={code.join("\n")} lang={lang} />);
       continue;
     }
 
-    const heading = line.match(/^(#{2,3})\s+(.*)/);
-    if (heading) {
-      blocks.push(<h2 key={key++}>{renderInline(heading[2])}</h2>);
+    if (/^---+\s*$/.test(line)) {
+      blocks.push(<hr key={key++} />);
       i++;
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,3})\s+(.*)/);
+    if (heading) {
+      const depth = heading[1].length;
+      if (depth === 1) blocks.push(<h1 key={key++}>{renderInline(heading[2])}</h1>);
+      else if (depth === 2) blocks.push(<h2 key={key++}>{renderInline(heading[2])}</h2>);
+      else blocks.push(<h3 key={key++}>{renderInline(heading[2])}</h3>);
+      i++;
+      continue;
+    }
+
+    if (/^>\s?/.test(line)) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) {
+        quoteLines.push(lines[i].replace(/^>\s?/, ""));
+        i++;
+      }
+      blocks.push(
+        <div key={key++} className="prose-callout">
+          {renderInline(quoteLines.join(" "))}
+        </div>,
+      );
       continue;
     }
 
@@ -100,7 +137,11 @@ export function Markdown({ src, className = "prose" }: { src: string; className?
     }
 
     const para: string[] = [];
-    while (i < lines.length && lines[i].trim() && !/^(```|#{2,3}\s|\s*([-*]|\d+\.)\s)/.test(lines[i])) {
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^(```|#{1,3}\s|>\s?|---+\s*$|\s*([-*]|\d+\.)\s)/.test(lines[i])
+    ) {
       para.push(lines[i]);
       i++;
     }

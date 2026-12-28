@@ -1,0 +1,4 @@
+=== VESPERA CORE CLUSTER NODE (BOOK II · CH. 3 FINALE) ===
+Tools ready : ss, ps, openssl, nc, grep, jq
+PKI store   : /etc/ssl/vespera/
+Cron jobs   : /etc/cron.d/

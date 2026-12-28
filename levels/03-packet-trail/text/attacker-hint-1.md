@@ -1,0 +1,1 @@
+Gunakan `tshark -r /var/capture/border-tap.pcap` dengan filter display untuk kueri DNS tipe `TXT` (`dns.qry.type == 16`), lalu tampilkan kolom `ip.src` dan `dns.qry.name` (`-T fields -e ...`). Abaikan domain `.org` — perhatikan domain `.net` dengan awalan nomor urut `01.`, `02.`, dst.

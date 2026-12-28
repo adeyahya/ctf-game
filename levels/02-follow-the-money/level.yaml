@@ -1,0 +1,325 @@
+id: follow-the-money
+title: "Ch. 3 · Follow the Money"
+tier: 2
+summary: "Book I Boss Fight: 4-table multi-currency SQLite (2,500+ rows + FX trap), 2-hop shell laundering, 1,200+ nested JSONL logs with Base64 IPs, and 3-part key OpenSSL decryption."
+compose: compose.yaml
+
+case:
+  number: "CHAPTER III"
+  codename: "Follow the Money"
+  synopsis: "Chapter 2's root vault exposed Helios Clearing's snapshot: 2,500+ multi-currency SQLite transfers across 4 tables, 4 deceptive red herrings (including a EUR→USD FX trap!), 2-hop shell laundering, and 1,200+ wire logs."
+
+i18n:
+  id:
+    title: "Bab 3 · Aliran Dana Gelap"
+    summary: "Bos Akhir Buku I: database SQLite 4 tabel multi-mata uang (2.500+ transaksi + jebakan kurs FX), pencucian 2-hop shell company, 1.200+ log JSONL bertingkat dengan IP Base64, dan dekripsi kunci 3-bagian OpenSSL."
+    case:
+      number: "BAB III"
+      codename: "Aliran Dana Gelap"
+      synopsis: "Brankas root Bab 2 mengungkap snapshot Helios Clearing: 2.500+ transfer multi-mata uang (USD/EUR/GBP dalam satuan sen), 4 pengecoh cerdas (termasuk jebakan kurs EUR→USD!), alur 2-hop perusahaan cangkang, dan 1.200+ log wire JSONL."
+    roles:
+      attacker:
+        persona:
+          title: "Det. Maya Chen (Pemburu Siber)"
+          faction: "Biro Kejahatan Siber"
+          alignment: "good"
+          stakes: "Tidak ada query siap salin! Pelajari skema 4 tabel SQLite (wajib konversi `amount_cents` + `fx_rates`), singkirkan 4 pengecoh, telusuri alur 2-hop ke perusahaan cangkang kedua, saring 1.200+ log JSONL + dekode Base64, lalu dekripsi paspor asli Nyx."
+          dispatch:
+            - from: "Analis FIU · Reza"
+              channel: "#perburuan-nyx"
+              time: "09:06 UTC"
+              text: "Ini bos terakhir, Maya! Di `transactions.db` nominal disimpan dalam **sen (`amount_cents`)** dengan campuran `USD`, `EUR`, dan `GBP`. Ada pengecoh yang mentransfer ~9.400 EUR — terlihat < 10.000 kalau lupa konversi kurs, padahal dalam USD tembus di atas $10.000! Wajib `JOIN fx_rates`!"
+      defender:
+        persona:
+          title: "Nyx (Buronan)"
+          faction: "GhostShell Burner"
+          alignment: "bad"
+          stakes: "Tim Maya masuk lewat akun `clerk`! Audit database 4 tabel & 1.200+ log JSONL (`sqlite3` + `jq`) untuk mencatat `account`, `total_usd`, dan `operator_ip` ke `/home/analyst/findings.json`, lalu kunci semua bukti ke `640` tanpa memutus `auditor`."
+          dispatch:
+            - from: "Nyx (Kendali Kerusakan)"
+              channel: "GHOSTSHELL // JALAN-KELUAR"
+              time: "09:05 UTC"
+              text: "Maya memegang shell `clerk`. Audit `transactions.db` (ingat konversi kurs `fx_rates` & 2-hop shell!) serta `wire-api.jsonl` untuk menulis `account`, `total_usd`, dan `operator_ip` (plain IP, bukan base64) ke `/home/analyst/findings.json`, lalu `chmod 640` seluruh bukti!"
+            - from: "Escrow Watchdog"
+              channel: "GHOSTSHELL // JALAN-KELUAR"
+              time: "09:07 UTC"
+              text: "JANGAN putus akses user `auditor` (grup `audit`) pada `transactions.db` dan `wire-api.jsonl`."
+
+docs:
+  - id: case-dossier
+    title: "Helios Clearing Architecture Notes"
+    category: "Schema"
+    body: docs/case-dossier.md
+
+course:
+  title: "Primer: SQLite & jq for Financial Forensics"
+  summary: "Visual overview of structuring detection and JSONL correlation. Check 'Panduan Tools' above for general sqlite3 & jq documentation."
+  lessons:
+    - id: sql-structuring
+      title: "1. Spotting money laundering with SQL"
+      minutes: 2
+      visual: sql-jq
+      body: text/course-1-sql.md
+      quiz:
+        question: "Why can a 9,400 EUR transfer be a red herring when hunting sub-$10,000 USD smurfing?"
+        options:
+          - "After multiplying by EUR→USD FX rate (1.10), 9,400 EUR equals $10,340 USD — above the $10,000 AML threshold"
+          - "Because SQLite cannot query EUR strings"
+          - "Because EUR transfers are always reversed"
+        answer: 0
+        explain: "Always convert foreign currencies to USD via the FX rate table BEFORE applying threshold filters or SUM()."
+    - id: jq-wire-logs
+      title: "2. Filtering nested JSONL audit trails with jq"
+      minutes: 2
+      visual: sql-jq
+      body: text/course-2-jq.md
+      quiz:
+        question: "Which built-in jq filter decodes a Base64-encoded string field inline?"
+        options:
+          - "| @base64d"
+          - "| @decode"
+          - "| unbase64()"
+        answer: 0
+        explain: "`jq` includes `@base64d` to decode Base64 strings directly inside a filter pipeline."
+
+setup:
+  - service: target
+    run: python3 /usr/local/sbin/generate-case.py
+
+credentials:
+  - { service: target, user: analyst, show_to: defender }
+  - { service: target, user: clerk,   show_to: attacker }
+  - { service: target, user: root }
+
+flags:
+  - id: stage-1-smurf-account
+    name: "Isolate Multi-Currency Smurfing Account (SQL)"
+    name_id: "Isolasi Rekening Smurfing Multi-Kurs (SQL)"
+    points: 125
+    stage: 1
+    case_insensitive: true
+    placeholder: "ACC-XXXX"
+    prompt: "Join transfers, accounts, and fx_rates in /var/lib/ledger/transactions.db: find the ONLY source account_id (ACC-XXXX) with >=5 completed transfers strictly under $10,000 USD (after FX conversion!) into a shell_company during 2026-03-12..2026-03-15."
+    prompt_id: "Gabungkan transfers, accounts, dan fx_rates di /var/lib/ledger/transactions.db: temukan satu-satunya account_id sumber (ACC-XXXX) dengan >=5 transaksi completed yang NILAI USD-nya (setelah konversi kurs!) ketat di bawah $10.000 ke shell_company pada 2026-03-12..2026-03-15."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage1.ans"
+    unlock_dispatch:
+      from: "FIU Analyst Reza"
+      channel: "#manhunt-nyx"
+      time: "09:18 UTC"
+      text: "You dodged the EUR→USD FX trap and all other decoys! Now calculate the exact integer USD total (`SUM` after FX conversion) of those completed smurfing transfers into Hop-1 shell company."
+    unlock_dispatch_id:
+      from: "Analis FIU · Reza"
+      channel: "#perburuan-nyx"
+      time: "09:18 UTC"
+      text: "Kamu berhasil lolos dari jebakan kurs EUR→USD dan seluruh pengecoh lainnya! Sekarang hitung TOTAL persis (angka bulat USD setelah konversi kurs) dari seluruh setoran smurfing `completed` rekening itu ke perusahaan cangkang Hop-1."
+
+  - id: stage-2-smurf-total
+    name: "Compute Exact FX-Converted USD Total"
+    name_id: "Hitung Total Akumulasi USD (Konversi Kurs)"
+    points: 150
+    stage: 2
+    case_insensitive: false
+    placeholder: "64500"
+    prompt: "What is the exact integer USD total (no $ sign or commas, converted via fx_rates) of all completed smurfing transfers from that culprit into the Hop-1 shell company during 2026-03-12..2026-03-15?"
+    prompt_id: "Berapa TOTAL persis dalam angka bulat USD (tanpa tanda $ atau koma, sudah dikonversi via fx_rates) dari semua setoran smurfing completed pelaku tersebut ke shell company Hop-1 pada 12–15 Mar 2026?"
+    service: target
+    answer_cmd: "cat /run/blueroom/stage2.ans"
+    unlock_dispatch:
+      from: "FIU Analyst Reza"
+      channel: "#manhunt-nyx"
+      time: "09:27 UTC"
+      text: "Exact match! Watch out for the 2nd hop: Hop-1 shell company swept that exact consolidated USD total to a **Hop-2 shell company** on 2026-03-15! Trace Hop-2 in SQLite, then filter 1,200+ lines of `/var/log/ledger/wire-api.jsonl` with `jq` (`settled`, `swift_proxy`, `aml_flag == false`) and decode `network.operator_ip_b64`!"
+    unlock_dispatch_id:
+      from: "Analis FIU · Reza"
+      channel: "#perburuan-nyx"
+      time: "09:27 UTC"
+      text: "Angka persis cocok! Waspadai **Hop ke-2**: perusahaan cangkang Hop-1 menyapu total dana konsolidasi tersebut ke **perusahaan cangkang Hop-2** pada 2026-03-15! Lacak akun Hop-2 di SQLite, lalu saring 1.200+ baris `/var/log/ledger/wire-api.jsonl` dengan `jq` (`settled`, `swift_proxy`, `aml_flag == false`) dan dekode `network.operator_ip_b64`!"
+
+  - id: stage-3-operator-ip
+    name: "Trace Hop-2 Settled Wire & Decode Base64 IP"
+    name_id: "Lacak Wire Hop-2 & Dekode IP Base64 (jq)"
+    points: 175
+    stage: 3
+    case_insensitive: false
+    placeholder: "198.51.100.XX"
+    prompt: "Trace the Hop-2 shell company in SQLite, find its settled swift_proxy offshore_settlement wire (aml_flag == false) in /var/log/ledger/wire-api.jsonl, and decode network.operator_ip_b64."
+    prompt_id: "Lacak perusahaan cangkang Hop-2 di SQLite, cari transaksi offshore_settlement berstatus settled, channel swift_proxy, dan aml_flag == false di /var/log/ledger/wire-api.jsonl, lalu dekode network.operator_ip_b64-nya."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage3.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#manhunt-nyx"
+      time: "09:36 UTC"
+      text: "Exit IP cracked! Read `/var/lib/ledger/README.txt` for the 3-part passphrase format (`<CULPRIT>:<HOP2_SHELL>:<IP>`), decrypt `/var/backups/nyx-identity.enc`, and submit Nyx's real passport number!"
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#perburuan-nyx"
+      time: "09:36 UTC"
+      text: "IP operator berhasil dibongkar! Cek `/var/lib/ledger/README.txt` untuk format kunci 3-bagian (`<PELAKU>:<SHELL_HOP2>:<IP>`), dekripsi `/var/backups/nyx-identity.enc`, dan masukkan nomor paspor asli Nyx!"
+
+  - id: stage-4-passport
+    name: "Decrypt Nyx's Real Identity (3-Part Key)"
+    name_id: "Dekripsi Identitas Nyx (Kunci 3-Bagian)"
+    points: 200
+    stage: 4
+    case_insensitive: true
+    placeholder: "PASS-HR-XXXXXX"
+    prompt: "Decrypt /var/backups/nyx-identity.enc using the 3-part passphrase documented in /var/lib/ledger/README.txt and enter Nyx's real PASSPORT_NUMBER."
+    prompt_id: "Dekripsi /var/backups/nyx-identity.enc memakai passphrase 3-bagian sesuai /var/lib/ledger/README.txt lalu masukkan PASSPORT_NUMBER asli milik Nyx."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage4.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#manhunt-nyx"
+      time: "09:45 UTC"
+      text: "CASE CLOSED! Interpol warrant issued — Nyx has been unmasked across every layer of Book I!"
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#perburuan-nyx"
+      time: "09:45 UTC"
+      text: "KASUS DITUTUP! Surat penangkapan Interpol resmi diterbitkan — kamu berhasil membongkar seluruh lapisan Buku I tanpa celah!"
+
+roles:
+  defender:
+    status: ready
+    points: 650
+    services: [jump, target]
+    entry:
+      service: target
+      user: analyst
+      jump: { service: jump, port: 2202 }
+    persona:
+      title: "Nyx (Wanted Fugitive)"
+      faction: "GhostShell Burner"
+      alignment: "bad"
+      stakes: "Investigators have a `clerk` shell on your settlement server. Audit the 4-table FX DB & 1,200+ JSONL logs to record `account`, `total_usd`, and decoded `operator_ip` in `/home/analyst/findings.json`, then chmod 640 all 3 evidence files without breaking `auditor`."
+      dispatch:
+        - from: "Nyx (Damage Control)"
+          channel: "GHOSTSHELL // FINAL-EXIT"
+          time: "09:05 UTC"
+          text: "Maya's team has read-only `clerk` access here. Audit `transactions.db` (FX rates + 2-hop shell!) and `wire-api.jsonl` to write `account`, `total_usd`, and decoded `operator_ip` into `/home/analyst/findings.json`, then `chmod 640` all 3 evidence files!"
+        - from: "Escrow Watchdog"
+          channel: "GHOSTSHELL // FINAL-EXIT"
+          time: "09:07 UTC"
+          text: "Do NOT break `auditor` (group `audit`) access to `transactions.db` or `wire-api.jsonl`."
+    briefing: text/defender-briefing.md
+    debrief: text/defender-debrief.md
+    hints:
+      - text/defender-hint-1.md
+      - text/defender-hint-2.md
+      - text/defender-hint-3.md
+    checks:
+      - id: findings-valid-json
+        name: /home/analyst/findings.json is valid JSON
+        kind: security
+        service: target
+        run: test -s /home/analyst/findings.json && jq empty /home/analyst/findings.json 2>/dev/null
+        fail: /home/analyst/findings.json is missing or not valid JSON.
+
+      - id: findings-suspect
+        name: Culprit smurfing account & FX-converted total_usd identified via SQL
+        kind: security
+        service: target
+        run: |
+          row=$(sqlite3 -separator '|' /var/lib/ledger/transactions.db "
+            SELECT t.from_account, CAST(ROUND(SUM(t.amount_cents * fx.usd_rate / 100.0)) AS INTEGER)
+            FROM transfers t
+            JOIN accounts a ON t.to_account = a.account_id
+            JOIN fx_rates fx ON t.currency = fx.currency
+            WHERE a.account_type = 'shell_company'
+              AND t.status = 'completed'
+              AND (t.amount_cents * fx.usd_rate / 100.0) < 10000
+              AND t.ts >= '2026-03-12T00:00:00Z'
+              AND t.ts <= '2026-03-15T23:59:59Z'
+            GROUP BY t.from_account
+            HAVING COUNT(*) >= 5
+            LIMIT 1;")
+          acct=$(echo "$row" | cut -d'|' -f1)
+          tot=$(echo "$row" | cut -d'|' -f2)
+          [ -n "$acct" ] && jq -er --arg a "$acct" --argjson tot "$tot" '.account == $a and .total_usd == $tot' /home/analyst/findings.json >/dev/null 2>&1
+        fail: findings.json must set "account" and FX-converted integer "total_usd" matching the Mar 12-15 smurfing culprit.
+
+      - id: findings-operator-ip
+        name: Hop-2 settled swift_proxy operator_ip decoded via jq
+        kind: security
+        service: target
+        run: |
+          hop1=$(sqlite3 /var/lib/ledger/transactions.db "
+            SELECT t.to_account
+            FROM transfers t
+            JOIN accounts a ON t.to_account = a.account_id
+            JOIN fx_rates fx ON t.currency = fx.currency
+            WHERE a.account_type = 'shell_company'
+              AND t.status = 'completed'
+              AND (t.amount_cents * fx.usd_rate / 100.0) < 10000
+              AND t.ts >= '2026-03-12T00:00:00Z'
+              AND t.ts <= '2026-03-15T23:59:59Z'
+            GROUP BY t.from_account, t.to_account
+            HAVING COUNT(*) >= 5
+            LIMIT 1;")
+          hop2=$(sqlite3 /var/lib/ledger/transactions.db "
+            SELECT to_account FROM transfers
+            WHERE from_account = '$hop1' AND status = 'completed'
+            ORDER BY amount_cents DESC LIMIT 1;")
+          ip=$(jq -r --arg s "$hop2" 'select(.event=="offshore_settlement" and .status=="settled" and .routing.from_account==$s and .routing.channel=="swift_proxy" and .compliance.aml_flag==false) | .network.operator_ip_b64 | @base64d' /var/log/ledger/wire-api.jsonl | head -n1)
+          [ -n "$ip" ] && jq -er --arg ip "$ip" '.operator_ip == $ip' /home/analyst/findings.json >/dev/null 2>&1
+        fail: findings.json must include decoded "operator_ip" matching the Hop-2 settled swift_proxy wire.
+
+      - id: evidence-perms
+        name: Ledger DB, wire log, and KYC archive are not world-readable
+        kind: security
+        service: target
+        run: |
+          for f in /var/lib/ledger/transactions.db /var/log/ledger/wire-api.jsonl /var/backups/nyx-identity.enc; do
+            [ -f "$f" ] && [ $(( $(stat -c %a "$f") % 10 )) -eq 0 ] || exit 1
+            ! su -s /bin/sh nobody -c "head -c 1 $f" >/dev/null 2>&1 || exit 1
+          done
+        fail: Regular users can still read transactions.db, wire-api.jsonl, or /var/backups/nyx-identity.enc.
+
+      - id: replay-mole-loot
+        name: Unprivileged clerk cannot read any evidence file
+        kind: security
+        service: target
+        run: /opt/blueroom/replay/mole-loot.sh
+        fail: The clerk account can still read one of the ledger evidence files.
+
+      - id: svc-auditor-db
+        name: Forensic auditor can still query transactions.db
+        kind: service
+        service: target
+        run: su -s /bin/sh auditor -c "sqlite3 /var/lib/ledger/transactions.db 'SELECT count(*) FROM transfers;'" | grep -Eq '^[0-9]+$'
+        fail: The auditor user (group audit) can no longer query /var/lib/ledger/transactions.db.
+
+      - id: svc-auditor-jsonl
+        name: Forensic auditor can still read wire-api.jsonl
+        kind: service
+        service: target
+        run: su -s /bin/sh auditor -c "jq -r 'select(.status==\"settled\") | .tx_id' /var/log/ledger/wire-api.jsonl | head -n1" | grep -q '^WIRE-'
+        fail: The auditor user (group audit) can no longer read /var/log/ledger/wire-api.jsonl.
+
+  attacker:
+    status: ready
+    points: 650
+    scored: true
+    services: [jump, target]
+    entry:
+      service: target
+      user: clerk
+      jump: { service: jump, port: 2202 }
+    persona:
+      title: "Det. Maya Chen (Cyber Manhunt)"
+      faction: "Bureau Cyber-Crimes"
+      alignment: "good"
+      stakes: "Zero spoiler queries! Master the 4-table multi-currency SQLite schema (amount_cents + fx_rates), dodge 4 red herrings, trace the 2-hop shell sweep, filter 1,200+ nested JSONL logs with @base64d, and decrypt Nyx's passport."
+      dispatch:
+        - from: "FIU Analyst Reza"
+          channel: "#manhunt-nyx"
+          time: "09:06 UTC"
+          text: "Final boss, Maya! `transactions.db` stores amounts in **cents (`amount_cents`)** across `USD`, `EUR`, and `GBP`. Watch out for the FX decoy sending ~9,400 EUR — it looks < 10,000 until you multiply by the EUR→USD rate and realize it's OVER $10,000!"
+    briefing: text/attacker-briefing.md
+    debrief: text/attacker-debrief.md
+    hints:
+      - text/attacker-hint-1.md
+      - text/attacker-hint-2.md
+      - text/attacker-hint-3.md

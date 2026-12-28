@@ -1,0 +1,228 @@
+id: packet-trail
+book: 2
+title: "Ch. 1 · The Packet Trail"
+tier: 3
+summary: "Book II Opening: dissect 950+ real binary PCAP packets with tshark to hunt DNS TXT hex exfiltration and decode cleartext HTTP credentials."
+compose: compose.yaml
+
+case:
+  number: "BOOK II · CH. I"
+  codename: "The Packet Trail"
+  synopsis: "Nyx was only the courier. Before vanishing, Nyx's syndicate 'Vespera' triggered an automated DNS exfiltration burst through a border sensor tap. Dissect the raw PCAP to find their architect."
+
+i18n:
+  id:
+    title: "Bab 1 · Jejak di Balik Paket"
+    summary: "Pembuka Buku II: bedah 950+ paket biner PCAP asli memakai tshark untuk memburu eksfiltrasi hex via DNS TXT dan membongkar kredensial HTTP cleartext."
+    case:
+      number: "BUKU II · BAB I"
+      codename: "Jejak di Balik Paket"
+      synopsis: "Nyx ternyata hanyalah kurir uang. Di balik layar berdiri sindikat 'Vespera' yang dipimpin arsitek teknis berjuluk Marrow. Sensor tap perbatasan berhasil merekam trafik DNS & HTTP mentah mereka ke dalam file PCAP."
+    roles:
+      attacker:
+        persona:
+          title: "Det. Maya Chen (Pemburu Siber)"
+          faction: "Biro Kejahatan Siber"
+          alignment: "good"
+          stakes: "Kamu mendapat akses `scout` pada sensor tap jaringan yang menyimpan `/var/capture/border-tap.pcap` (950+ paket). Temukan host internal yang terkompromi, rakit ulang kunci yang dicuri lewat DNS TXT hex acak urutan, dan dekode token HTTP-nya."
+          dispatch:
+            - from: "Analis Jaringan · Sinta"
+              channel: "#operasi-vespera"
+              time: "01:12 UTC"
+              text: "Maya, tangkapan paket `/var/capture/border-tap.pcap` baru masuk! Waspadai 2 domain pengecoh — beacon asli Vespera mengirim kueri **DNS tipe TXT** berpola `<urutan>.<potongan-hex>.<domain>.net` dari satu host internal (`10.44.1.x`). Pakai `tshark` untuk melacak IP host tersebut!"
+      defender:
+        persona:
+          title: "Marrow (Arsitek Vespera)"
+          faction: "GhostShell Network"
+          alignment: "bad"
+          stakes: "Sensor tap perbatasan merekam eksfiltrasi DNS dan HTTP-mu! Audit PCAP untuk mencatat `compromised_ip`, `rogue_domain`, dan `beacon_token` di `/home/netops/triage.json`, sinkhole domainnya di `/etc/hosts`, lalu kunci file PCAP ke `640` tanpa memutus layanan `netmon`."
+          dispatch:
+            - from: "Marrow (Protokol Darurat)"
+              channel: "GHOSTSHELL // NET-TAP"
+              time: "01:10 UTC"
+              text: "Detektif menyadap sensor ini lewat akun `scout`. Bedah `/var/capture/border-tap.pcap` pakai `tshark`, catat `compromised_ip`, `rogue_domain`, dan `beacon_token` di `/home/netops/triage.json`, blokir `rogue_domain` ke `0.0.0.0` di `/etc/hosts`, lalu `chmod 640` file PCAP!"
+            - from: "Watchdog Netmon"
+              channel: "GHOSTSHELL // NET-TAP"
+              time: "01:11 UTC"
+              text: "JANGAN putus akses user `netmon` (grup `netmon`) terhadap `/var/capture/border-tap.pcap`."
+
+docs:
+  - id: tap-dossier
+    title: "Border Tap Sensor Architecture"
+    category: "Network"
+    body: docs/tap-dossier.md
+
+setup:
+  - service: target
+    run: python3 /usr/local/sbin/generate-case.py
+
+credentials:
+  - { service: target, user: netops, show_to: defender }
+  - { service: target, user: scout,  show_to: attacker }
+  - { service: target, user: root }
+
+flags:
+  - id: stage-1-compromised-ip
+    name: "Identify Compromised Host IP (DNS TXT)"
+    name_id: "Identifikasi IP Host Terkompromi (DNS TXT)"
+    points: 125
+    stage: 1
+    case_insensitive: false
+    placeholder: "10.44.1.XX"
+    prompt: "Analyze /var/capture/border-tap.pcap with tshark: which internal host IP (10.44.1.x) is sending numbered hex-chunk DNS TXT queries to a rogue .net domain?"
+    prompt_id: "Analisis /var/capture/border-tap.pcap dengan tshark: IP host internal mana (10.44.1.x) yang mengirim kueri DNS TXT berpola nomor-urut + potongan hex ke domain .net mencurigakan?"
+    service: target
+    answer_cmd: "cat /run/blueroom/stage1.ans"
+    unlock_dispatch:
+      from: "Network Analyst Sinta"
+      channel: "#op-vespera"
+      time: "01:21 UTC"
+      text: "Host isolated! Notice those DNS TXT queries arrive **out of order** (`01.<hex>...`, `02.<hex>...`). Extract them with `tshark`, sort by sequence number, join the hex chunks, and decode with `xxd -r -p` to recover the exfiltrated Vespera API key!"
+    unlock_dispatch_id:
+      from: "Analis Jaringan · Sinta"
+      channel: "#operasi-vespera"
+      time: "01:21 UTC"
+      text: "Host teridentifikasi! Perhatikan bahwa kueri DNS TXT dikirim **acak urutan** (`01.<hex>...`, `02.<hex>...`). Ekstrak pakai `tshark`, urutkan sesuai nomor urut, gabungkan potongan hex-nya, lalu dekode dengan `xxd -r -p` untuk merekonstruksi kunci Vespera!"
+
+  - id: stage-2-dns-exfil
+    name: "Reassemble DNS TXT Hex Exfiltration"
+    name_id: "Rakit Ulang Eksfiltrasi Hex DNS TXT"
+    points: 150
+    stage: 2
+    case_insensitive: true
+    placeholder: "VSP-KEY-XXXX-XXXX"
+    prompt: "Sort and hex-decode the DNS TXT subdomain chunks sent by the compromised host to recover the exfiltrated VSP-KEY."
+    prompt_id: "Urutkan dan dekode hex potongan subdomain DNS TXT dari host terkompromi untuk mendapatkan kunci VSP-KEY yang dieksfiltrasi."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage2.ans"
+    unlock_dispatch:
+      from: "Network Analyst Sinta"
+      channel: "#op-vespera"
+      time: "01:29 UTC"
+      text: "Clean reconstruction! That same compromised IP also sent one cleartext HTTP `POST /api/v1/relay` request with an `Authorization: Basic` header (ignore decoy Basic Auth traffic from other IPs!). Decode it to extract Marrow's `BEACON-...` token!"
+    unlock_dispatch_id:
+      from: "Analis Jaringan · Sinta"
+      channel: "#operasi-vespera"
+      time: "01:29 UTC"
+      text: "Rekonstruksi sempurna! IP yang sama juga mengirim satu permintaan HTTP cleartext `POST /api/v1/relay` dengan header `Authorization: Basic` (abaikan trafik Basic Auth pengecoh dari IP lain!). Dekode untuk mengambil token `BEACON-...` milik Marrow!"
+
+  - id: stage-3-http-beacon
+    name: "Decode Cleartext HTTP Relay Auth"
+    name_id: "Dekode Autentikasi HTTP Cleartext"
+    points: 175
+    stage: 3
+    case_insensitive: true
+    placeholder: "BEACON-XXXX-XXXX"
+    prompt: "Filter HTTP requests from the compromised IP in /var/capture/border-tap.pcap, decode its Basic Authorization header, and enter the BEACON token."
+    prompt_id: "Saring permintaan HTTP dari IP terkompromi di /var/capture/border-tap.pcap, dekode header Authorization Basic-nya, dan masukkan token BEACON-nya."
+    service: target
+    answer_cmd: "cat /run/blueroom/stage3.ans"
+    unlock_dispatch:
+      from: "Kompol Raka (Chief)"
+      channel: "#op-vespera"
+      time: "01:38 UTC"
+      text: "The relay body points straight to Vespera's internal API portal (`portal:8090`). Pin your findings in Notes and move to Book II · Chapter 2!"
+    unlock_dispatch_id:
+      from: "Kompol Raka (Kepala Unit)"
+      channel: "#operasi-vespera"
+      time: "01:38 UTC"
+      text: "Payload HTTP menunjuk langsung ke portal API internal Vespera (`portal:8090`). Catat temuanmu di Buku Catatan dan lanjut ke Buku II · Bab 2!"
+
+roles:
+  defender:
+    status: ready
+    points: 450
+    services: [jump, target]
+    entry:
+      service: target
+      user: netops
+      jump: { service: jump, port: 2203 }
+    persona:
+      title: "Marrow (Vespera Architect)"
+      faction: "GhostShell Network"
+      alignment: "bad"
+      stakes: "A border tap recorded your DNS exfiltration and HTTP relay auth. Triage the PCAP into /home/netops/triage.json, sinkhole the rogue domain in /etc/hosts, and chmod 640 the capture without breaking netmon."
+      dispatch:
+        - from: "Marrow (Emergency Protocol)"
+          channel: "GHOSTSHELL // NET-TAP"
+          time: "01:10 UTC"
+          text: "Detectives have a `scout` shell here. Inspect `/var/capture/border-tap.pcap`, write `compromised_ip`, `rogue_domain`, and `beacon_token` to `/home/netops/triage.json`, sinkhole `rogue_domain` in `/etc/hosts`, and lock the PCAP to `640`."
+        - from: "Netmon Watchdog"
+          channel: "GHOSTSHELL // NET-TAP"
+          time: "01:11 UTC"
+          text: "Keep `netmon` (group `netmon`) able to read `/var/capture/border-tap.pcap`."
+    briefing: text/defender-briefing.md
+    debrief: text/defender-debrief.md
+    hints:
+      - text/defender-hint-1.md
+      - text/defender-hint-2.md
+    checks:
+      - id: triage-valid-json
+        name: /home/netops/triage.json is valid JSON
+        kind: security
+        service: target
+        run: test -s /home/netops/triage.json && jq empty /home/netops/triage.json 2>/dev/null
+        fail: /home/netops/triage.json is missing or not valid JSON.
+
+      - id: triage-accurate
+        name: Compromised IP, rogue domain, and beacon token verified
+        kind: security
+        service: target
+        run: |
+          ip=$(jq -r .compromised_ip /opt/blueroom/expected.json)
+          dom=$(jq -r .rogue_domain /opt/blueroom/expected.json)
+          tok=$(jq -r .beacon_token /opt/blueroom/expected.json)
+          jq -er --arg ip "$ip" --arg dom "$dom" --arg tok "$tok" \
+            '.compromised_ip==$ip and .rogue_domain==$dom and .beacon_token==$tok' /home/netops/triage.json >/dev/null 2>&1
+        fail: triage.json must contain exact compromised_ip, rogue_domain, and beacon_token from the PCAP.
+
+      - id: dns-sinkhole
+        name: Rogue exfiltration domain sinkholed to 0.0.0.0 in /etc/hosts
+        kind: security
+        service: target
+        run: |
+          dom=$(jq -r .rogue_domain /opt/blueroom/expected.json)
+          grep -Eq "^0\.0\.0\.0[[:space:]]+.*${dom}" /etc/hosts
+        fail: Add a 0.0.0.0 <rogue_domain> sinkhole entry to /etc/hosts.
+
+      - id: pcap-perms
+        name: PCAP capture is not world-readable and scout is blocked
+        kind: security
+        service: target
+        run: |
+          f=/var/capture/border-tap.pcap
+          [ -f "$f" ] && [ $(( $(stat -c %a "$f") % 10 )) -eq 0 ] && /opt/blueroom/replay/scout-loot.sh
+        fail: Unprivileged users (including scout) can still read /var/capture/border-tap.pcap.
+
+      - id: svc-netmon-read
+        name: netmon service can still inspect border-tap.pcap
+        kind: service
+        service: target
+        run: su -s /bin/sh netmon -c 'tshark -r /var/capture/border-tap.pcap -c 1 >/dev/null 2>&1'
+        fail: The netmon user (group netmon) can no longer read /var/capture/border-tap.pcap.
+
+  attacker:
+    status: ready
+    points: 450
+    scored: true
+    services: [jump, target]
+    entry:
+      service: target
+      user: scout
+      jump: { service: jump, port: 2203 }
+    persona:
+      title: "Det. Maya Chen (Cyber Manhunt)"
+      faction: "Bureau Cyber-Crimes"
+      alignment: "good"
+      stakes: "You have a `scout` shell on the border tap sensor holding `/var/capture/border-tap.pcap`. Hunt the DNS TXT hex exfiltration burst across 950+ packets and decode Marrow's cleartext HTTP relay auth."
+      dispatch:
+        - from: "Network Analyst Sinta"
+          channel: "#op-vespera"
+          time: "01:12 UTC"
+          text: "Capture `/var/capture/border-tap.pcap` is live! Watch out for 2 decoy domains — Vespera's real beacon sends numbered hex chunks over **DNS TXT** queries to a `.net` domain from one internal host (`10.44.1.x`). Use `tshark`!"
+    briefing: text/attacker-briefing.md
+    debrief: text/attacker-debrief.md
+    hints:
+      - text/attacker-hint-1.md
+      - text/attacker-hint-2.md
+      - text/attacker-hint-3.md

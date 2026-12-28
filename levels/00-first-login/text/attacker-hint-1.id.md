@@ -1,0 +1,1 @@
+Mulai dari `/var/log/acme/auth-audit.log`: saring baris di jam `02:` saja (`2026-03-14T02:`), cari IP yang punya `Accepted password` (bukan `publickey`), lalu pastikan IP itu juga punya tepat 3 baris `Failed password` tepat sebelumnya. Setelah dapat IP-nya, cari baris `INC-` di `/var/log/acme/onboarding.log` yang mencantumkan `src=<IP tersebut>`.

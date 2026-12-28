@@ -38,6 +38,11 @@ func TestShippedLevelsLoad(t *testing.T) {
 				}
 			}
 		}
+		for _, doc := range lv.Docs {
+			if _, err := lv.ReadText(doc.Body); err != nil {
+				t.Errorf("%s/docs/%s: %v", lv.ID, doc.ID, err)
+			}
+		}
 	}
 }
 

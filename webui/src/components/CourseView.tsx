@@ -14,6 +14,7 @@ import { LessonVisual } from "./Visuals";
 interface CourseViewProps {
   course: CourseView;
   lessonIdx: number;
+  compact?: boolean;
   onSelectLesson: (idx: number) => void;
   onCompleteLesson: (lessonId: string) => Promise<void>;
   onSwitchRole: (role: RoleName) => void;
@@ -22,6 +23,7 @@ interface CourseViewProps {
 export function CourseSection({
   course,
   lessonIdx,
+  compact = false,
   onSelectLesson,
   onCompleteLesson,
   onSwitchRole,
@@ -68,8 +70,42 @@ export function CourseSection({
   };
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,44rem)_20.5rem]">
-      <div className="min-w-0 space-y-3.5">
+    <div
+      className={cn(
+        "grid grid-cols-1 items-start gap-4",
+        !compact && "lg:grid-cols-[minmax(0,44rem)_20.5rem]",
+      )}
+    >
+      <div className="min-w-0 space-y-4">
+        {compact && (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-muted/45 p-2">
+            {lessons.map((l, idx) => {
+              const done = doneSet.has(l.id);
+              const active = idx === safeIdx;
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => onSelectLesson(idx)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer",
+                    active
+                      ? "border-learn bg-learn-soft font-semibold text-learn"
+                      : "border-border bg-card text-foreground hover:bg-muted",
+                  )}
+                >
+                  {done ? (
+                    <CheckCircle2 className="size-3.5 text-pass" />
+                  ) : (
+                    <Circle className="size-3 text-muted-foreground/60" />
+                  )}
+                  <span>{l.title}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold tracking-tight text-foreground">{lesson.title}</h2>
           <Badge variant={isDone ? "pass" : "learn"}>
@@ -167,11 +203,12 @@ export function CourseSection({
         </div>
       </div>
 
-      {/* Right sticky Course Outline */}
-      <Card
-        aria-label="Course outline"
-        className="order-first border-t-2 border-t-learn lg:order-none lg:sticky lg:top-4"
-      >
+      {/* Right sticky Course Outline (shown in wide mode; compact mode uses top pills above) */}
+      {!compact && (
+        <Card
+          aria-label="Course outline"
+          className="order-first border-t-2 border-t-learn lg:order-none lg:sticky lg:top-4"
+        >
         <CardHeader className="pb-3">
           <CardTitle>{course.title}</CardTitle>
           <CardDescription>{course.summary}</CardDescription>
@@ -231,6 +268,7 @@ export function CourseSection({
           </div>
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

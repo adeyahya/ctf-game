@@ -1,0 +1,17 @@
+{"ts":"2026-12-26T09:05:12Z","event":"api_login","user":"svc-payroll","ip":"10.10.4.12","status":"ok"}
+{"ts":"2026-12-26T09:10:01Z","event":"wire_settled","tx_id":"TX-9001","account":"ACC-1002","amount":4200,"operator_ip":"10.10.4.12","approved_by":"auto"}
+{"ts":"2026-12-26T09:12:02Z","event":"wire_settled","tx_id":"TX-9002","account":"ACC-1002","amount":5100,"operator_ip":"10.10.4.12","approved_by":"auto"}
+{"ts":"2026-12-26T10:30:04Z","event":"wire_settled","tx_id":"TX-9003","account":"ACC-1001","amount":14800,"operator_ip":"10.10.4.25","approved_by":"compliance"}
+{"ts":"2026-12-26T11:05:09Z","event":"wire_settled","tx_id":"TX-9004","account":"ACC-2040","amount":22500,"operator_ip":"10.10.4.30","approved_by":"compliance"}
+{"ts":"2026-12-26T14:00:11Z","event":"wire_settled","tx_id":"TX-9006","account":"ACC-1001","amount":31000,"operator_ip":"10.10.4.25","approved_by":"compliance"}
+{"ts":"2026-12-26T16:40:02Z","event":"wire_settled","tx_id":"TX-9008","account":"ACC-2040","amount":18400,"operator_ip":"10.10.4.30","approved_by":"compliance"}
+{"ts":"2026-12-27T01:02:12Z","event":"wire_settled","tx_id":"TX-9010","account":"ACC-7741","amount":9650,"operator_ip":"198.51.100.44","approved_by":"auto","aml_threshold_skipped":true}
+{"ts":"2026-12-27T01:08:45Z","event":"wire_settled","tx_id":"TX-9011","account":"ACC-7741","amount":9800,"operator_ip":"198.51.100.44","approved_by":"auto","aml_threshold_skipped":true}
+{"ts":"2026-12-27T01:15:10Z","event":"wire_settled","tx_id":"TX-9012","account":"ACC-7741","amount":9450,"operator_ip":"198.51.100.44","approved_by":"auto","aml_threshold_skipped":true}
+{"ts":"2026-12-27T01:22:52Z","event":"wire_settled","tx_id":"TX-9013","account":"ACC-7741","amount":9900,"operator_ip":"198.51.100.44","approved_by":"auto","aml_threshold_skipped":true}
+{"ts":"2026-12-27T01:31:19Z","event":"wire_settled","tx_id":"TX-9014","account":"ACC-7741","amount":9750,"operator_ip":"198.51.100.44","approved_by":"auto","aml_threshold_skipped":true}
+{"ts":"2026-12-27T01:45:03Z","event":"wire_settled","tx_id":"TX-9015","account":"ACC-1001","amount":2400,"operator_ip":"10.10.4.25","approved_by":"auto"}
+{"ts":"2026-12-27T02:17:44Z","event":"offshore_settlement","tx_id":"TX-9047","account":"ACC-9002","amount":48200,"operator_ip":"198.51.100.44","approved_by":"manual_override","debug_token":"__FLAG_WIRE__"}
+{"ts":"2026-12-27T08:30:05Z","event":"wire_settled","tx_id":"TX-9048","account":"ACC-1002","amount":5100,"operator_ip":"10.10.4.12","approved_by":"auto"}
+{"ts":"2026-12-27T09:00:08Z","event":"wire_settled","tx_id":"TX-9049","account":"ACC-2040","amount":11200,"operator_ip":"10.10.4.30","approved_by":"compliance"}
+{"ts":"2026-12-27T10:15:11Z","event":"health_ping","user":"auditor","ip":"127.0.0.1","status":"ok"}

@@ -1,0 +1,1 @@
+Saring hanya kueri DNS TXT dari IP terkompromi, urutkan secara alfanumerik (`sort`), pisahkan label ke-2 (potongan hex) dengan `cut -d. -f2`, hilangkan baris baru (`tr -d '\n'`), lalu dekode dari hex menjadi ASCII memakai `xxd -r -p`.

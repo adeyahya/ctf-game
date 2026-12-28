@@ -1,0 +1,1 @@
+Branch `main` di `/opt/acme-staging` memang bersih. Periksa daftar semua branch (`branch -a`) dan tag (`tag -l`). Lihat riwayat commit di seluruh branch memakai opsi `--all -p` untuk menemukan `KEY_PART_1`, lalu tampilkan isi tag anotasi untuk mengambil `KEY_PART_2_B64` dan dekode dengan `base64 -d`.

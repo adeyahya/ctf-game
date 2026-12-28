@@ -1,0 +1,1 @@
+Kirim permintaan `POST` JSON ke `http://target:8090/api/login` dengan akun `courier` / `vespera-courier-2026` lalu simpan nilai `.token` ke variabel shell. Gunakan loop singkat (`for id in $(seq 1000 1064)`) dengan header `Authorization: Bearer $TOK` untuk mencari kiriman dengan `"owner": "marrow"`.

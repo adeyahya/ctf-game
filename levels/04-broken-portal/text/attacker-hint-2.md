@@ -1,0 +1,1 @@
+Periksa respons JSON dari `http://target:8090/api/status/debug` untuk mendapatkan nilai `jwt_key_sha256`. Bandingkan hash SHA-256 tiap baris di `/usr/share/wordlists/portal-keys.txt` memakai Python `hashlib.sha256`, lalu baca bagian **JWT & REST API** di tab **Belajar** tentang cara membangun token HS256 valid ber-role `auditor`.

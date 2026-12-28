@@ -1,0 +1,1 @@
+Setelah masuk ke `deploy@target`, ekstrak `/home/deploy/archives/escrow-batch.tar.gz` ke `/tmp` memakai `tar -xzf ... -C /tmp`. Di dalamnya ada 41 baris JSONL — saring baris yang `node_serial`-nya persis sama dengan `NODE_SERIAL` dari Tahap 1, lalu dekode nilai `escrow_code_b64` memakai `base64 -d`.

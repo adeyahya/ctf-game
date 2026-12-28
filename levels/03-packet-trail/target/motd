@@ -1,0 +1,3 @@
+=== VESPERA BORDER TAP SENSOR (BOOK II · CH. 1) ===
+Capture file: /var/capture/border-tap.pcap
+Tools ready : tshark, tcpdump, xxd, base64, awk, jq

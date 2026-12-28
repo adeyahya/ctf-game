@@ -1,14 +1,11 @@
-## Situation
+## Chapter 1 Mission (Hardcore DFIR): Multi-Log, Git & Crypto
 
-You have a low-privilege **guest** shell on ACME Widgets' onboarding sandbox (`target`). You have no `sudo` access, but the team left useful clues in the logs and forgot to clean up or lock down two files.
+The fugitive **Nyx** fled `acme-stage` leaving decoys behind to mislead investigators.
 
-Connect using the SSH command and password in the connection panel.
+> **No shortcuts:** Open **Learn → Tool Docs** to study how `grep`, `awk`, `uniq`, `git`, `sha256sum`, `base64`, and `openssl` work, then craft your own investigation commands!
 
-## Objectives
+### Case Facts
+- CCTV and ISP records confirm Nyx operated on **`2026-03-14`** between **`02:00–03:00 UTC`**.
+- Even within that hour there are **3 decoy incidents** from other IPs. Nyx's unique signature in `/var/log/acme/auth-audit.log`: **exactly 3 failed password attempts followed by 1 `Accepted password` login**, triggering an incident in `/var/log/acme/onboarding.log` within 2 minutes.
 
-Find and submit two flags (`BR{...}`) hidden on the server:
-
-- **Hidden draft flag** (`100 pts`) — left behind in a temporary directory.
-- **Ops note flag** (`150 pts`) — readable due to loose file permissions.
-
-Paste each flag into the form on the right to score.
+Verify all **3 Progressive Stages** in order!

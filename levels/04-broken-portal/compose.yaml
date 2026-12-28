@@ -1,0 +1,37 @@
+# Book II Chapter 2 · The Broken Portal (br-broken-portal)
+services:
+  jump:
+    build: ../../images/jump
+    hostname: jump
+    ports: ["127.0.0.1:2204:22"]
+    environment:
+      - JUMP_PERMIT_OPEN=${BR_JUMP_PERMIT_OPEN:-target:22 workstation:22}
+    networks: [entry, lab]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 128
+
+  target:
+    build:
+      context: .
+      dockerfile: target/Dockerfile
+    hostname: target
+    networks: [lab]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 256
+
+  workstation:
+    build:
+      context: .
+      dockerfile: workstation/Dockerfile
+    hostname: workstation
+    networks: [lab]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 256
+
+networks:
+  entry: {}
+  lab:
+    internal: true

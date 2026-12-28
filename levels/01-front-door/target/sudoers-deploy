@@ -1,2 +1,3 @@
-# CI needs to restart the app after a release.
-deploy ALL=(ALL) NOPASSWD: ALL
+# Weakness: env_keep += PYTHONPATH lets deploy hijack Python imports when running restart-app as root!
+Defaults env_keep += "PYTHONPATH"
+deploy ALL=(root) NOPASSWD: /usr/local/bin/restart-app
