@@ -132,11 +132,17 @@ function markdown(src) {
 
 const icon = (id, cls = "icon") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
 
+function levelCode(lv, idx) {
+  const hasTier0 = ui.levels.some((x) => x.tier === 0);
+  const num = hasTier0 ? idx : idx + 1;
+  return String(num).padStart(2, "0");
+}
+
 function campaignEntries() {
   const realIds = new Set(ui.levels.map((l) => l.id));
   const real = ui.levels.map((lv, i) => ({
     ...lv,
-    code: String(i + 1).padStart(2, "0"),
+    code: levelCode(lv, i),
     locked: false,
   }));
   const upcoming = UPCOMING_LEVELS.filter((u) => !realIds.has(u.id)).map((u) => ({
@@ -362,7 +368,7 @@ function renderLevel() {
   const earned = roles.reduce((sum, r) => sum + (lv.roles[r].progress?.score || 0), 0);
   const possible = roles.reduce((sum, r) => sum + (lv.roles[r].points || 0), 0);
   const lvIdx = ui.levels.findIndex((x) => x.id === lv.id);
-  const code = String(lvIdx >= 0 ? lvIdx + 1 : 1).padStart(2, "0");
+  const code = levelCode(lv, lvIdx >= 0 ? lvIdx : 0);
 
   main.innerHTML = `
     <header class="level-head">

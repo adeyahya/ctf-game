@@ -1,0 +1,130 @@
+id: first-login
+title: First Login & Logs
+tier: 0
+summary: "Get comfortable on a real Linux host: move around, search logs with grep, hunt hidden dotfiles, and fix file permissions."
+compose: compose.yaml
+
+course:
+  title: "Primer: Linux shell, dotfiles & grep"
+  summary: "New to the Linux command line? Walk through these 2 quick interactive lessons (~3 min total) before connecting over SSH."
+  lessons:
+    - id: shell-basics
+      title: "1. Moving around & hidden dotfiles"
+      minutes: 2
+      visual: shell-nav
+      body: text/course-1-shell.md
+      quiz:
+        question: "Why didn't plain `ls /var/tmp` show `.backup-draft.env`?"
+        options:
+          - "Files starting with a dot (.) are hidden unless you pass `-a` (like `ls -la`)"
+          - "Only root can see files inside `/var/tmp`"
+          - "`.env` files are compressed automatically by Linux"
+        answer: 0
+        explain: "On Linux, filenames beginning with `.` are hidden from default `ls` output. Always use `ls -la` when inspecting a directory."
+    - id: logs-and-perms
+      title: "2. Searching logs with grep & fixing modes"
+      minutes: 1
+      visual: chmod
+      body: text/course-2-logs.md
+      quiz:
+        question: "Which command finds lines containing `ERROR` inside `/var/log/acme/onboarding.log`?"
+        options:
+          - "chmod ERROR /var/log/acme/onboarding.log"
+          - "grep ERROR /var/log/acme/onboarding.log"
+          - "rm ERROR /var/log/acme/onboarding.log"
+        answer: 1
+        explain: "`grep PATTERN FILE` searches line by line and prints every matching line. Add `-i` for case-insensitive search or `-n` for line numbers."
+
+credentials:
+  - { service: target, user: intern, show_to: defender }
+  - { service: target, user: guest,  show_to: attacker }
+  - { service: target, user: root }
+
+flags:
+  - { id: dotfile, name: "hidden draft flag", points: 100, service: target, path: /var/tmp/.backup-draft.env, owner: "root:root", mode: "644" }
+  - { id: notes,   name: "ops note flag",     points: 150, service: target, path: /etc/acme/secret-note.txt,  owner: "root:ops",  mode: "644" }
+
+roles:
+  defender:
+    status: ready
+    points: 250
+    services: [jump, target]
+    entry:
+      service: target
+      user: intern
+      jump: { service: jump, port: 2200 }
+    briefing: text/defender-briefing.md
+    debrief: text/defender-debrief.md
+    hints:
+      - text/defender-hint-1.md
+      - text/defender-hint-2.md
+      - text/defender-hint-3.md
+    checks:
+      # --- Tasks & security ----------------------------------------------
+      - id: report-incident
+        name: Incident ID recorded in /home/intern/report.txt
+        kind: security
+        service: target
+        run: test -f /home/intern/report.txt && grep -q 'INC-4092' /home/intern/report.txt
+        fail: /home/intern/report.txt does not contain the incident ID from /var/log/acme/onboarding.log.
+
+      - id: remove-stray-file
+        name: Hidden temp file removed from /var/tmp
+        kind: security
+        service: target
+        run: test ! -e /var/tmp/.backup-draft.env
+        fail: The stray hidden file /var/tmp/.backup-draft.env is still sitting in /var/tmp.
+
+      - id: fix-health-script
+        name: Health-check script is executable and runs cleanly
+        kind: security
+        service: target
+        run: "test -x /usr/local/bin/health-check && /usr/local/bin/health-check | grep -q 'health: ok'"
+        fail: /usr/local/bin/health-check is not executable yet (try chmod +x).
+
+      - id: notes-perms
+        name: Ops secret note is not world-readable
+        kind: security
+        service: target
+        run: |
+          f=/etc/acme/secret-note.txt
+          [ -f "$f" ] && [ $(( $(stat -c %a "$f") % 10 )) -eq 0 ] && ! su -s /bin/sh nobody -c "cat $f" >/dev/null 2>&1
+        fail: Other users on the box can still read /etc/acme/secret-note.txt.
+
+      - id: replay-guest-loot
+        name: Unprivileged guest cannot loot either sensitive file
+        kind: security
+        service: target
+        run: /opt/blueroom/replay/guest-loot.sh
+        fail: The unprivileged guest account can still read a sensitive file on the server.
+
+      # --- Still working -------------------------------------------------
+      - id: svc-monitor-notes
+        name: Monitor service can still read /etc/acme/secret-note.txt
+        kind: service
+        service: target
+        run: su -s /bin/sh monitor -c 'grep -q "^BR{" /etc/acme/secret-note.txt'
+        fail: The monitor user (group ops) can no longer read /etc/acme/secret-note.txt.
+
+      - id: svc-log-intact
+        name: Onboarding log is still intact
+        kind: service
+        service: target
+        run: grep -q 'INC-4092' /var/log/acme/onboarding.log
+        fail: /var/log/acme/onboarding.log was modified or removed.
+
+  attacker:
+    status: ready
+    points: 250
+    scored: true
+    services: [jump, target]
+    entry:
+      service: target
+      user: guest
+      jump: { service: jump, port: 2200 }
+    briefing: text/attacker-briefing.md
+    debrief: text/attacker-debrief.md
+    hints:
+      - text/attacker-hint-1.md
+      - text/attacker-hint-2.md
+      - text/attacker-hint-3.md

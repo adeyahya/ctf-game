@@ -1,0 +1,5 @@
+
+  ACME Widgets - Onboarding Sandbox (Tier 0)
+  Logs: /var/log/acme/onboarding.log
+  Tip: try `ls -la`, `grep`, `find`, and `chmod` to explore and fix the box.
+

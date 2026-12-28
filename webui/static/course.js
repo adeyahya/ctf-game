@@ -8,6 +8,7 @@ const esc = (s) =>
 // Stateful interactive visual stores (kept in memory while browsing lessons).
 const vizState = {
   topology: { mode: "defender", node: "jump" },
+  shell: { dir: "vartmp", showAll: false },
   ssh: {
     legacyRoot: true,
     legacyPw: true,
@@ -390,9 +391,97 @@ function renderAttackChain() {
   </div>`;
 }
 
+// ---------- 5. Interactive Linux Shell & Dotfile Explorer -------------------
+
+function renderShellNav() {
+  const { dir, showAll } = vizState.shell;
+  const isTmp = dir === "vartmp";
+  const isEtc = dir === "etcacme";
+  const isLog = dir === "varlog";
+
+  const cmd = isLog
+    ? showAll
+      ? "grep -E 'WARN|ERROR' /var/log/acme/onboarding.log"
+      : "ls -la /var/log/acme"
+    : `${showAll ? "ls -la" : "ls"} ${isTmp ? "/var/tmp" : "/etc/acme"}`;
+
+  let lines = [];
+  let caption = "";
+  let boxCls = "";
+  if (isTmp) {
+    if (showAll) {
+      boxCls = "is-fail";
+      lines = [
+        "drwxrwxrwt  root root  .",
+        "-rw-r--r--  root root  .backup-draft.env   <-- hidden dotfile!",
+      ];
+      caption = "`ls -la` reveals `.backup-draft.env` (starts with `.`). Plain `ls` hides it completely.";
+    } else {
+      lines = ["(no visible files)"];
+      caption = "Plain `ls /var/tmp` looks empty! Toggle `ls -la` to reveal hidden dotfiles.";
+    }
+  } else if (isEtc) {
+    boxCls = showAll ? "is-fail" : "";
+    lines = showAll
+      ? ["-rw-r--r--  root ops   secret-note.txt     <-- mode 644 (world-readable)"]
+      : ["secret-note.txt"];
+    caption = showAll
+      ? "`ls -la` shows `root ops` and `-rw-r--r--` (644): the last `r--` lets any local user read it."
+      : "Plain `ls` only shows filenames. Toggle `ls -la` to inspect owners, groups, and permissions.";
+  } else {
+    boxCls = showAll ? "is-pass" : "";
+    lines = showAll
+      ? [
+          "WARN  deploy-prep: temporary draft in /var/tmp/.backup-draft.env",
+          "ERROR security: probe 10.42.99.7 INCIDENT_ID=INC-4092",
+          "WARN  audit: /etc/acme/secret-note.txt is world-readable (644)",
+        ]
+      : ["-rw-r--r--  root root  onboarding.log      (20 lines of events)"];
+    caption = showAll
+      ? "`grep -E 'WARN|ERROR'` filters noisy logs down to the exact security clues in one command."
+      : "Logs sit in `/var/log/`. Toggle `grep WARN|ERROR` to filter out routine INFO noise.";
+  }
+
+  return `<div class="viz-card" data-viz="shell-nav">
+    <div class="viz-head">
+      <span class="viz-title">Interactive filesystem &amp; log explorer</span>
+      <div class="viz-controls" role="group" aria-label="Directory">
+        <button class="viz-pill" type="button" data-viz-action="shell-dir" data-val="vartmp" aria-pressed="${isTmp}">/var/tmp</button>
+        <button class="viz-pill" type="button" data-viz-action="shell-dir" data-val="etcacme" aria-pressed="${isEtc}">/etc/acme</button>
+        <button class="viz-pill" type="button" data-viz-action="shell-dir" data-val="varlog" aria-pressed="${isLog}">/var/log/acme</button>
+        <button class="viz-pill ${showAll ? "is-safe" : ""}" type="button" data-viz-action="shell-toggle" data-val="all" aria-pressed="${showAll}">
+          ${isLog ? (showAll ? "✓ grep WARN|ERROR" : "Run grep WARN|ERROR") : showAll ? "✓ ls -la (all)" : "Switch to ls -la"}
+        </button>
+      </div>
+    </div>
+
+    <svg class="viz-svg" viewBox="0 0 680 156" role="img" aria-label="Linux directory tree and live command output">
+      <title>Linux filesystem tree and command output</title>
+      <!-- Root tree on left -->
+      <rect class="viz-panel-box" x="14" y="14" width="154" height="128" rx="8"/>
+      <text class="viz-label" x="28" y="36">/ (root fs)</text>
+      <path class="viz-edge" d="M 34,44 L 34,120 M 34,64 L 48,64 M 34,92 L 48,92 M 34,120 L 48,120"/>
+      <text class="viz-code" x="54" y="68">${isTmp ? "> /var/tmp" : "  /var/tmp"}</text>
+      <text class="viz-code" x="54" y="96">${isEtc ? "> /etc/acme" : "  /etc/acme"}</text>
+      <text class="viz-code" x="54" y="124">${isLog ? "> /var/log/acme" : "  /var/log/acme"}</text>
+
+      <!-- Active flow connector -->
+      <path class="viz-edge viz-edge-flow viz-edge-learn" d="M 168,${isTmp ? 64 : isEtc ? 92 : 120} L 214,78"/>
+
+      <!-- Terminal output box on right -->
+      <rect class="viz-panel-box ${boxCls}" x="218" y="14" width="448" height="128" rx="8"/>
+      <text class="viz-label" x="234" y="36">$ ${esc(cmd)}</text>
+      ${lines.map((ln, idx) => `<text class="viz-code" x="234" y="${64 + idx * 24}">${esc(ln)}</text>`).join("")}
+    </svg>
+
+    <p class="viz-caption">${esc(caption)}</p>
+  </div>`;
+}
+
 export function renderVisual(kind) {
   switch (kind) {
     case "topology": return renderTopology();
+    case "shell-nav": return renderShellNav();
     case "ssh-config": return renderSSHConfig();
     case "chmod": return renderChmod();
     case "attack-chain": return renderAttackChain();
@@ -407,6 +496,12 @@ export function handleVisualAction(action, val) {
       return true;
     case "topo-node":
       vizState.topology.node = val;
+      return true;
+    case "shell-dir":
+      vizState.shell.dir = val;
+      return true;
+    case "shell-toggle":
+      vizState.shell.showAll = !vizState.shell.showAll;
       return true;
     case "ssh-toggle":
       vizState.ssh[val] = !vizState.ssh[val];

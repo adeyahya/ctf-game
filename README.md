@@ -30,6 +30,7 @@ Controls:
 
 | Level | Defender | Attacker |
 |---|---|---|
+| 0 · First Login & Logs: shell navigation, logs, dotfiles & permissions | Ready | Ready |
 | 1 · The Front Door: SSH and sudo hardening | Ready | Ready |
 
 ## How a level is built

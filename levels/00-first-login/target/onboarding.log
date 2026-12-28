@@ -1,0 +1,21 @@
+2026-12-28T08:00:01Z INFO  boot: onboarding sandbox initialised
+2026-12-28T08:01:12Z INFO  sshd: server listening on 0.0.0.0 port 22
+2026-12-28T08:02:05Z INFO  monitor: checking /etc/acme/secret-note.txt (group ops)
+2026-12-28T08:02:06Z INFO  monitor: read ok
+2026-12-28T08:05:19Z INFO  cron: daily housekeeping started
+2026-12-28T08:05:22Z INFO  cron: rotated 0 files
+2026-12-28T08:11:40Z WARN  deploy-prep: temporary draft saved in /var/tmp/.backup-draft.env (remember to delete!)
+2026-12-28T08:14:02Z INFO  auth: accepted login for intern from 10.42.0.5
+2026-12-28T08:18:33Z INFO  monitor: checking /etc/acme/secret-note.txt (group ops)
+2026-12-28T08:18:34Z INFO  monitor: read ok
+2026-12-28T08:22:11Z INFO  ops: updated /usr/local/bin/health-check
+2026-12-28T08:22:12Z WARN  ops: /usr/local/bin/health-check failed to execute (permission denied)
+2026-12-28T08:25:00Z INFO  auth: session closed for intern
+2026-12-28T08:30:01Z INFO  cron: metrics heartbeat ok
+2026-12-28T08:34:47Z ERROR security: unauthorized probe from 10.42.99.7 INCIDENT_ID=INC-4092 target=/etc/acme/secret-note.txt
+2026-12-28T08:35:02Z INFO  monitor: checking /etc/acme/secret-note.txt (group ops)
+2026-12-28T08:35:03Z INFO  monitor: read ok
+2026-12-28T08:40:15Z INFO  cron: metrics heartbeat ok
+2026-12-28T08:45:00Z WARN  audit: /etc/acme/secret-note.txt is still world-readable (mode 644)
+2026-12-28T08:50:12Z INFO  cron: metrics heartbeat ok
+2026-12-28T08:55:00Z INFO  monitor: read ok

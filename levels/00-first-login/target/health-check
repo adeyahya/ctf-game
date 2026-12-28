@@ -1,0 +1,3 @@
+#!/bin/sh
+# Simple service health check. Should be executable (chmod +x).
+echo "health: ok"
