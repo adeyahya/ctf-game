@@ -30,7 +30,7 @@ Controls:
 
 | Level | Defender | Attacker |
 |---|---|---|
-| 1 · The Front Door: SSH and sudo hardening | Ready | Draft (no designed way in yet) |
+| 1 · The Front Door: SSH and sudo hardening | Ready | Ready |
 
 ## How a level is built
 
@@ -70,8 +70,8 @@ make check   # gofmt, go vet, go test, design-token check
 
 ## Safety
 
-- The UI and SSH ports bind to `127.0.0.1` only.
+- The UI and jump-host SSH ports bind to `127.0.0.1` only.
 - Containers run unprivileged with memory, CPU and process limits.
-- The lab network still has internet egress. That is the first item in `ROADMAP.md`.
+- The `lab` network is `internal: true` (no internet or LAN egress). Players connect via a locked-down `jump` container (`ssh -J`) with no shell and `PermitOpen` restricted to the active role's entry service.
 
 What's next, and what's waiting on a handoff: [ROADMAP.md](ROADMAP.md).

@@ -1,8 +1,12 @@
 ## Situation
 
-You've been hired to test ACME Widgets' new app server before it goes live. You have written permission to attack **one host only**: `target`, on the same network as your workstation.
+You've been hired to test ACME Widgets' new app server before it goes live. You have written permission to attack **one host only**: `target`, on the same internal lab network as your workstation.
 
-You start on your own **workstation**. The login is in the connection panel.
+You start on your own **workstation**. Connect using the SSH command and password in the connection panel.
+
+## Workstation
+
+The lab network has no internet access. Your workstation already has common recon and testing tools installed (`nmap`, `hydra`, `sshpass`, `nc`, `curl`, `python3`, `jq`) along with wordlists in `/usr/share/wordlists/`.
 
 ## Objectives
 
@@ -10,7 +14,3 @@ You start on your own **workstation**. The login is in the connection panel.
 - Capture **root's flag** in `/root/flag.txt`.
 
 Flags look like `BR{...}` and change every time the level starts. Paste them into the form to score.
-
-## Status: draft
-
-This side of the level is still being designed. Flags and scoring work, but the intended way in isn't wired up yet, so the target may not be beatable in this version. The defender side is complete.

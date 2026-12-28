@@ -1,25 +1,39 @@
 # Started by the orchestrator as project "br-front-door".
-# Host ports bind to 127.0.0.1 only, so nothing here is reachable from your LAN.
+# The lab network is internal (no internet or LAN egress). Players reach the
+# level through the jump container bound to 127.0.0.1 only.
 services:
-  target:
-    build: ./target
-    hostname: target
+  jump:
+    build: ../../images/jump
+    hostname: jump
     ports: ["127.0.0.1:2201:22"]
+    environment:
+      - JUMP_PERMIT_OPEN=${BR_JUMP_PERMIT_OPEN:-target:22 workstation:22}
+    networks: [entry, lab]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 128
+
+  target:
+    build:
+      context: .
+      dockerfile: target/Dockerfile
+    hostname: target
     networks: [lab]
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 256
 
   workstation:
-    build: ./workstation
+    build:
+      context: .
+      dockerfile: workstation/Dockerfile
     hostname: workstation
-    ports: ["127.0.0.1:2202:22"]
     networks: [lab]
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 256
 
 networks:
-  # Not "internal: true" yet: Docker will not publish ports from an internal
-  # network. Egress lockdown is the first item in ROADMAP.md.
-  lab: {}
+  entry: {}
+  lab:
+    internal: true

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -50,6 +51,9 @@ type Credential struct {
 	// Show tells the UI to display this password to the player of the given
 	// role. Empty means the password is never shown.
 	ShowTo RoleName `yaml:"show_to"`
+	// PasswordFrom optionally selects the per-instance password from a source
+	// instead of random hex, e.g. "wordlist:wordlists/common.txt".
+	PasswordFrom string `yaml:"password_from,omitempty"`
 }
 
 // Flag is a secret placed in a container for the attacker to capture.
@@ -86,12 +90,22 @@ type Role struct {
 	Scored bool `yaml:"scored" json:"scored"`
 }
 
+// Jump describes an SSH bastion host exposed on loopback that forwards into
+// the internal lab network via `ssh -J`.
+type Jump struct {
+	Service string `yaml:"service" json:"service"`
+	Host    string `yaml:"host" json:"host"`
+	Port    int    `yaml:"port" json:"port"`
+	User    string `yaml:"user" json:"user"`
+}
+
 // Entry is the SSH endpoint a role starts from.
 type Entry struct {
 	Service string `yaml:"service" json:"service"`
 	Host    string `yaml:"host" json:"host"`
 	Port    int    `yaml:"port" json:"port"`
 	User    string `yaml:"user" json:"user"`
+	Jump    *Jump  `yaml:"jump,omitempty" json:"jump,omitempty"`
 }
 
 // CheckKind separates "is it secure" from "does it still work".
@@ -173,11 +187,32 @@ func (lv *Level) validate() error {
 		if name != Defender && name != Attacker {
 			return fmt.Errorf("unknown role %q", name)
 		}
-		if r.Entry.Service == "" || r.Entry.Port == 0 || r.Entry.User == "" {
-			return fmt.Errorf("role %s: entry needs service, port and user", name)
-		}
-		if r.Entry.Host == "" {
-			r.Entry.Host = "127.0.0.1"
+		if r.Entry.Jump != nil {
+			if r.Entry.Jump.Service == "" || r.Entry.Jump.Port == 0 {
+				return fmt.Errorf("role %s: jump entry needs service and port", name)
+			}
+			if r.Entry.Jump.Host == "" {
+				r.Entry.Jump.Host = "127.0.0.1"
+			}
+			if r.Entry.Jump.User == "" {
+				r.Entry.Jump.User = "jump"
+			}
+			if r.Entry.Service == "" || r.Entry.User == "" {
+				return fmt.Errorf("role %s: entry needs service and user", name)
+			}
+			if r.Entry.Host == "" {
+				r.Entry.Host = r.Entry.Service
+			}
+			if r.Entry.Port == 0 {
+				r.Entry.Port = 22
+			}
+		} else {
+			if r.Entry.Service == "" || r.Entry.Port == 0 || r.Entry.User == "" {
+				return fmt.Errorf("role %s: entry needs service, port and user", name)
+			}
+			if r.Entry.Host == "" {
+				r.Entry.Host = "127.0.0.1"
+			}
 		}
 		if r.Status == "" {
 			r.Status = "ready"
@@ -191,12 +226,55 @@ func (lv *Level) validate() error {
 			}
 		}
 	}
+	for _, c := range lv.Credentials {
+		if c.Service == "" || c.User == "" {
+			return fmt.Errorf("credential needs service and user")
+		}
+		if c.PasswordFrom != "" {
+			if _, err := lv.LoadWordlist(c.PasswordFrom); err != nil {
+				return fmt.Errorf("credential %s/%s: %w", c.Service, c.User, err)
+			}
+		}
+	}
 	for _, f := range lv.Flags {
 		if f.Service == "" || f.Path == "" {
 			return fmt.Errorf("flag %s: service and path are required", f.ID)
 		}
 	}
 	return nil
+}
+
+// LoadWordlist parses a password_from spec of the form "wordlist:<relpath>" and
+// returns its non-empty, non-comment lines.
+func (lv *Level) LoadWordlist(spec string) ([]string, error) {
+	const prefix = "wordlist:"
+	if !strings.HasPrefix(spec, prefix) {
+		return nil, fmt.Errorf("unsupported password_from %q (expected wordlist:<path>)", spec)
+	}
+	rel := strings.TrimSpace(strings.TrimPrefix(spec, prefix))
+	if rel == "" || filepath.IsAbs(rel) {
+		return nil, fmt.Errorf("invalid wordlist path %q", rel)
+	}
+	full := filepath.Join(lv.Dir, rel)
+	if check, err := filepath.Rel(lv.Dir, full); err != nil || strings.HasPrefix(check, "..") {
+		return nil, fmt.Errorf("wordlist path %q escapes level directory", rel)
+	}
+	raw, err := os.ReadFile(full)
+	if err != nil {
+		return nil, fmt.Errorf("read wordlist %s: %w", rel, err)
+	}
+	var words []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		w := strings.TrimSpace(line)
+		if w == "" || strings.HasPrefix(w, "#") {
+			continue
+		}
+		words = append(words, w)
+	}
+	if len(words) == 0 {
+		return nil, fmt.Errorf("wordlist %s has no entries", rel)
+	}
+	return words, nil
 }
 
 // ReadText returns a markdown file that belongs to the level.

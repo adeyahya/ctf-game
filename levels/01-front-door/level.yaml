@@ -7,7 +7,7 @@ compose: compose.yaml
 credentials:
   - { service: target,      user: admin,  show_to: defender }
   - { service: target,      user: root }
-  - { service: target,      user: deploy }
+  - { service: target,      user: deploy, password_from: wordlist:wordlists/common.txt }
   - { service: workstation, user: player, show_to: attacker }
 
 flags:
@@ -18,8 +18,11 @@ roles:
   defender:
     status: ready
     points: 300
-    services: [target]
-    entry: { service: target, port: 2201, user: admin }
+    services: [jump, target, workstation]
+    entry:
+      service: target
+      user: admin
+      jump: { service: jump, port: 2201 }
     briefing: text/defender-briefing.md
     debrief: text/defender-debrief.md
     hints:
@@ -64,6 +67,20 @@ roles:
           [ -f "$f" ] && [ $(( $(stat -c %a "$f") % 10 )) -eq 0 ] && ! su -s /bin/sh nobody -c "cat $f" >/dev/null 2>&1
         fail: Any user on the box can still read /etc/blueroom/secrets.env.
 
+      - id: replay-ssh-attack
+        name: Attacker cannot brute-force deploy over SSH
+        kind: security
+        service: workstation
+        run: /opt/blueroom/replay/ssh-password-attack.sh
+        fail: An attacker on the lab network was able to guess deploy's password and log in over SSH.
+
+      - id: replay-privesc
+        name: Compromised deploy account cannot read root's flag
+        kind: security
+        service: target
+        run: /opt/blueroom/replay/privesc-root-flag.sh
+        fail: The deploy user was still able to read /root/flag.txt via sudo.
+
       # --- Does it still work? ------------------------------------------
       - id: svc-ci-login
         name: "CI can still log in as deploy with its key"
@@ -98,13 +115,17 @@ roles:
         fail: admin has no authorized SSH key. With passwords off, nobody could log in to fix the next problem.
 
   attacker:
-    # Draft: the briefing, flags and scoring work, but the intended way in
-    # has not been designed yet. See ROADMAP.md, "Attacker role".
-    status: draft
+    status: ready
+    points: 300
     scored: true
-    services: [target, workstation]
-    entry: { service: workstation, port: 2202, user: player }
+    services: [jump, target, workstation]
+    entry:
+      service: workstation
+      user: player
+      jump: { service: jump, port: 2201 }
     briefing: text/attacker-briefing.md
     debrief: text/attacker-debrief.md
     hints:
       - text/attacker-hint-1.md
+      - text/attacker-hint-2.md
+      - text/attacker-hint-3.md

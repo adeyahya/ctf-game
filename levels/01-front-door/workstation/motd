@@ -1,0 +1,6 @@
+
+  Blue Room - Attacker Workstation
+  Scope: target (isolated lab network, no internet egress)
+  Tools: nmap, hydra, sshpass, nc, curl, python3, jq
+  Wordlists: /usr/share/wordlists/
+

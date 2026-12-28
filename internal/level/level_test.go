@@ -42,3 +42,56 @@ func TestValidateRejectsRoleWithoutWinCondition(t *testing.T) {
 		t.Fatal("want error for a role with no checks and no flags")
 	}
 }
+
+func TestValidateJumpDefaults(t *testing.T) {
+	lv := &Level{
+		ID:    "x",
+		Title: "x",
+		Roles: map[RoleName]*Role{
+			Defender: {
+				Entry: Entry{
+					Service: "target",
+					User:    "admin",
+					Jump:    &Jump{Service: "jump", Port: 2201},
+				},
+				Checks: []Check{{ID: "c1", Name: "c1", Kind: Security, Service: "target", Run: "true"}},
+			},
+		},
+	}
+	if err := lv.validate(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	e := lv.Roles[Defender].Entry
+	if e.Host != "target" || e.Port != 22 {
+		t.Errorf("got entry host=%q port=%d, want target:22", e.Host, e.Port)
+	}
+	if e.Jump.Host != "127.0.0.1" || e.Jump.User != "jump" {
+		t.Errorf("got jump host=%q user=%q, want 127.0.0.1 / jump", e.Jump.Host, e.Jump.User)
+	}
+}
+
+func TestLoadWordlist(t *testing.T) {
+	dir := t.TempDir()
+	wlDir := filepath.Join(dir, "wordlists")
+	if err := os.MkdirAll(wlDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wlDir, "common.txt"), []byte("# comment\n\nalpha\n  beta \r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lv := &Level{Dir: dir}
+
+	words, err := lv.LoadWordlist("wordlist:wordlists/common.txt")
+	if err != nil {
+		t.Fatalf("LoadWordlist failed: %v", err)
+	}
+	if len(words) != 2 || words[0] != "alpha" || words[1] != "beta" {
+		t.Fatalf("got %v, want [alpha beta]", words)
+	}
+
+	for _, bad := range []string{"file:wordlists/common.txt", "wordlist:../etc/passwd", "wordlist:/etc/passwd", "wordlist:missing.txt"} {
+		if _, err := lv.LoadWordlist(bad); err == nil {
+			t.Errorf("want error for %q", bad)
+		}
+	}
+}

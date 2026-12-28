@@ -4,6 +4,7 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
@@ -158,13 +159,24 @@ func publicInstance(inst *game.Instance, lv *level.Level) *activeView {
 	}
 	role := lv.Roles[inst.Role]
 	e := role.Entry
-	v.SSH = "ssh -p " + strconv.Itoa(e.Port) + " " + e.User + "@" + e.Host
+	v.SSH = sshCommand(e)
 	for _, c := range lv.Credentials {
 		if c.ShowTo == inst.Role && c.Service == e.Service && c.User == e.User {
 			v.Password = inst.Passwords[c.Service+"/"+c.User]
 		}
 	}
 	return v
+}
+
+func sshCommand(e level.Entry) string {
+	if e.Jump != nil {
+		jump := fmt.Sprintf("%s@%s:%d", e.Jump.User, e.Jump.Host, e.Jump.Port)
+		if e.Port == 22 {
+			return fmt.Sprintf("ssh -J %s %s@%s", jump, e.User, e.Host)
+		}
+		return fmt.Sprintf("ssh -J %s -p %d %s@%s", jump, e.Port, e.User, e.Host)
+	}
+	return "ssh -p " + strconv.Itoa(e.Port) + " " + e.User + "@" + e.Host
 }
 
 func (s *Server) start(w http.ResponseWriter, r *http.Request) {

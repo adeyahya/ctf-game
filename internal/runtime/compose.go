@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -30,16 +31,17 @@ func NewProject(levelID, levelDir, composeFile string) (Project, error) {
 	return Project{Name: "br-" + levelID, File: abs}, nil
 }
 
-// Up builds (if needed) and starts the given services.
-func (p Project) Up(ctx context.Context, services []string) error {
+// Up builds (if needed) and starts the given services. Optional env entries
+// are passed to docker compose for variable substitution in compose.yaml.
+func (p Project) Up(ctx context.Context, services []string, env map[string]string) error {
 	args := append([]string{"up", "-d", "--build", "--wait"}, services...)
-	_, err := p.compose(ctx, args...)
+	_, err := p.compose(ctx, env, args...)
 	return err
 }
 
 // Down removes containers, networks and anonymous volumes.
 func (p Project) Down(ctx context.Context) error {
-	_, err := p.compose(ctx, "down", "--volumes", "--remove-orphans", "--timeout", "2")
+	_, err := p.compose(ctx, nil, "down", "--volumes", "--remove-orphans", "--timeout", "2")
 	return err
 }
 
@@ -73,8 +75,14 @@ func (p Project) base() []string {
 	return []string{"compose", "-p", p.Name, "-f", p.File}
 }
 
-func (p Project) compose(ctx context.Context, args ...string) (string, error) {
+func (p Project) compose(ctx context.Context, env map[string]string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "docker", append(p.base(), args...)...)
+	if len(env) > 0 {
+		cmd.Env = os.Environ()
+		for k, v := range env {
+			cmd.Env = append(cmd.Env, k+"="+v)
+		}
+	}
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out

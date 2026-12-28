@@ -18,23 +18,28 @@ RUN useradd -m -s /bin/bash -G sudo admin \
 
 # deploy's CI key. The private half stays in /opt/blueroom (root only) so the
 # game can check that CI still works after you harden the box.
-RUN mkdir -p /opt/blueroom /home/deploy/.ssh \
+RUN mkdir -p /opt/blueroom/replay /home/deploy/.ssh \
  && ssh-keygen -q -t ed25519 -N '' -C 'ci@deploy' -f /opt/blueroom/deploy_key \
  && cp /opt/blueroom/deploy_key.pub /home/deploy/.ssh/authorized_keys \
  && chown -R deploy:deploy /home/deploy/.ssh \
- && chmod 700 /home/deploy/.ssh /opt/blueroom \
+ && chmod 700 /home/deploy/.ssh /opt/blueroom /opt/blueroom/replay \
  && chmod 600 /home/deploy/.ssh/authorized_keys
+
+# Exploit-replay script for defender verification (root-only).
+COPY replay/privesc-root-flag.sh /opt/blueroom/replay/privesc-root-flag.sh
+RUN chown root:root /opt/blueroom/replay/privesc-root-flag.sh \
+ && chmod 700 /opt/blueroom/replay/privesc-root-flag.sh
 
 # Weakness 1 and 2: root login and password logins allowed, via a drop-in that
 # wins over the main sshd_config (first value read wins).
-COPY sshd-legacy.conf /etc/ssh/sshd_config.d/00-legacy.conf
+COPY target/sshd-legacy.conf /etc/ssh/sshd_config.d/00-legacy.conf
 
 # Weakness 3: deploy can run anything as root without a password.
-COPY sudoers-deploy /etc/sudoers.d/deploy
+COPY target/sudoers-deploy /etc/sudoers.d/deploy
 RUN chmod 440 /etc/sudoers.d/deploy
 
 # The one command deploy actually needs.
-COPY restart-app /usr/local/bin/restart-app
+COPY target/restart-app /usr/local/bin/restart-app
 RUN chmod 755 /usr/local/bin/restart-app
 
 # Weakness 4: app secrets are readable by every user on the box.
@@ -43,7 +48,7 @@ RUN mkdir -p /etc/blueroom \
  && chown root:app /etc/blueroom/secrets.env \
  && chmod 644 /etc/blueroom/secrets.env
 
-COPY motd /etc/motd
+COPY target/motd /etc/motd
 
 EXPOSE 22
 HEALTHCHECK --interval=2s --timeout=2s --retries=15 CMD pgrep -x sshd >/dev/null || exit 1

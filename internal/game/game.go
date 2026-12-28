@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 	"sync"
@@ -102,7 +103,13 @@ func (g *Game) Start(ctx context.Context, levelID string, role level.RoleName) (
 		return nil, err
 	}
 	_ = proj.Down(ctx) // clear leftovers from a crash
-	if err := proj.Up(ctx, r.Services); err != nil {
+	var env map[string]string
+	if r.Entry.Jump != nil {
+		env = map[string]string{
+			"BR_JUMP_PERMIT_OPEN": fmt.Sprintf("%s:%d", r.Entry.Host, r.Entry.Port),
+		}
+	}
+	if err := proj.Up(ctx, r.Services, env); err != nil {
 		return nil, err
 	}
 
@@ -128,7 +135,10 @@ func provision(ctx context.Context, proj runtime.Project, lv *level.Level, r *le
 		if !running[c.Service] {
 			continue
 		}
-		pw := token(9)
+		pw, err := passwordFor(lv, c)
+		if err != nil {
+			return fmt.Errorf("choose password for %s on %s: %w", c.User, c.Service, err)
+		}
 		res, err := proj.Exec(ctx, c.Service, `printf '%s:%s\n' "$1" "$2" | chpasswd`, c.User, pw)
 		if err != nil {
 			return err
@@ -356,6 +366,23 @@ func (g *Game) activeFor(levelID string) (*Instance, *level.Level, *level.Role, 
 	}
 	lv := g.byID[levelID]
 	return inst, lv, lv.Roles[inst.Role], nil
+}
+
+// passwordFor chooses a fresh per-instance password for a credential: either a
+// random entry from its configured wordlist, or random hex by default.
+func passwordFor(lv *level.Level, c level.Credential) (string, error) {
+	if c.PasswordFrom == "" {
+		return token(9), nil
+	}
+	words, err := lv.LoadWordlist(c.PasswordFrom)
+	if err != nil {
+		return "", err
+	}
+	n, err := rand.Int(rand.Reader, big.NewInt(int64(len(words))))
+	if err != nil {
+		return "", err
+	}
+	return words[n.Int64()], nil
 }
 
 // token returns n random bytes as lowercase hex.
