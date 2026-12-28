@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+/*
+ * Blue Room design tokens + shadcn/ui theme mapping.
+ * All raw colour values live strictly in this file.
+ * Deliberate palette: cool slate surfaces + cobalt (Defender), rust (Attacker), teal (Learn).
+ */
+
+:root {
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* Light palette (custom Blue Room slate, not untouched default) */
+  --background: #eceef1;
+  --foreground: #14181d;
+  --card: #ffffff;
+  --card-foreground: #14181d;
+  --popover: #ffffff;
+  --popover-foreground: #14181d;
+  --muted: #f5f6f8;
+  --muted-foreground: #56606c;
+  --code-bg: #e6e9ed;
+  --border: #d3d8de;
+  --input: #d3d8de;
+  --ring: #1d5bb8;
+
+  /* Role & status accents */
+  --defender: #1d5bb8;
+  --defender-soft: #e3ecf9;
+  --attacker: #a33b14;
+  --attacker-soft: #f8e7df;
+  --learn: #0f766e;
+  --learn-soft: #dff3f0;
+
+  --pass: #18794a;
+  --pass-soft: #e0f2e8;
+  --fail: #c3262b;
+  --fail-soft: #fbe5e5;
+  --draft: #8a5a00;
+  --draft-soft: #fbf0d9;
+
+  --primary: var(--defender);
+  --primary-foreground: #ffffff;
+  --secondary: #f5f6f8;
+  --secondary-foreground: #14181d;
+  --accent-surface: #e6e9ed;
+  --accent-foreground: #14181d;
+  --destructive: var(--fail);
+  --destructive-foreground: #ffffff;
+
+  /* Active role accent (overridden by [data-role]) */
+  --role-accent: var(--defender);
+  --role-accent-soft: var(--defender-soft);
+  --on-accent: #ffffff;
+
+  /* Radii & SVG motion tokens */
+  --radius: 0.5rem;
+  --stroke-thin: 1.25px;
+  --stroke-base: 2px;
+  --stroke-bold: 2.75px;
+  --dash-flow: 6 6;
+  --dash-zone: 6 4;
+  --dash-offset-flow: 24;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-flow: 1100ms;
+  --opacity-subtle: 0.25;
+  --opacity-mid: 0.7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0e1115;
+    --foreground: #e5e8ec;
+    --card: #161a20;
+    --card-foreground: #e5e8ec;
+    --popover: #161a20;
+    --popover-foreground: #e5e8ec;
+    --muted: #12151a;
+    --muted-foreground: #98a2ae;
+    --code-bg: #20262e;
+    --border: #2a313a;
+    --input: #2a313a;
+    --ring: #73a7ff;
+
+    --defender: #73a7ff;
+    --defender-soft: #172438;
+    --attacker: #ff8f63;
+    --attacker-soft: #34201a;
+    --learn: #4fd1c5;
+    --learn-soft: #122c2b;
+
+    --pass: #4cc38a;
+    --pass-soft: #11291d;
+    --fail: #ff6b6b;
+    --fail-soft: #331818;
+    --draft: #f0b54a;
+    --draft-soft: #2f2412;
+
+    --primary: var(--defender);
+    --primary-foreground: #0e1115;
+    --secondary: #1c222b;
+    --secondary-foreground: #e5e8ec;
+    --accent-surface: #20262e;
+    --accent-foreground: #e5e8ec;
+    --destructive: var(--fail);
+    --destructive-foreground: #0e1115;
+
+    --on-accent: #0e1115;
+  }
+}
+
+:root[data-theme="dark"] {
+  --background: #0e1115;
+  --foreground: #e5e8ec;
+  --card: #161a20;
+  --card-foreground: #e5e8ec;
+  --popover: #161a20;
+  --popover-foreground: #e5e8ec;
+  --muted: #12151a;
+  --muted-foreground: #98a2ae;
+  --code-bg: #20262e;
+  --border: #2a313a;
+  --input: #2a313a;
+  --ring: #73a7ff;
+
+  --defender: #73a7ff;
+  --defender-soft: #172438;
+  --attacker: #ff8f63;
+  --attacker-soft: #34201a;
+  --learn: #4fd1c5;
+  --learn-soft: #122c2b;
+
+  --pass: #4cc38a;
+  --pass-soft: #11291d;
+  --fail: #ff6b6b;
+  --fail-soft: #331818;
+  --draft: #f0b54a;
+  --draft-soft: #2f2412;
+
+  --primary: var(--defender);
+  --primary-foreground: #0e1115;
+  --secondary: #1c222b;
+  --secondary-foreground: #e5e8ec;
+  --accent-surface: #20262e;
+  --accent-foreground: #e5e8ec;
+  --destructive: var(--fail);
+  --destructive-foreground: #0e1115;
+
+  --on-accent: #0e1115;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-flow: 0ms;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-mono);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-code-bg: var(--code-bg);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent-surface);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-defender: var(--defender);
+  --color-defender-soft: var(--defender-soft);
+  --color-attacker: var(--attacker);
+  --color-attacker-soft: var(--attacker-soft);
+  --color-learn: var(--learn);
+  --color-learn-soft: var(--learn-soft);
+  --color-pass: var(--pass);
+  --color-pass-soft: var(--pass-soft);
+  --color-fail: var(--fail);
+  --color-fail-soft: var(--fail-soft);
+  --color-draft: var(--draft);
+  --color-draft-soft: var(--draft-soft);
+
+  --color-role-accent: var(--role-accent);
+  --color-role-accent-soft: var(--role-accent-soft);
+  --color-on-accent: var(--on-accent);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
+
+[data-role="defender"] {
+  --role-accent: var(--defender);
+  --role-accent-soft: var(--defender-soft);
+}
+[data-role="attacker"] {
+  --role-accent: var(--attacker);
+  --role-accent-soft: var(--attacker-soft);
+}
+[data-role="learn"] {
+  --role-accent: var(--learn);
+  --role-accent-soft: var(--learn-soft);
+}

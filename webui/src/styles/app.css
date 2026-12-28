@@ -1,0 +1,237 @@
+/* Token-driven SVG interactive visuals & markdown prose styles. */
+
+/* ---- Prose (rendered level briefings, hints, debriefs, lessons) -------- */
+.prose {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.prose h2 {
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--foreground);
+}
+.prose h2:first-child {
+  margin-top: 0;
+}
+.prose p,
+.prose ul,
+.prose ol {
+  margin-bottom: 0.75rem;
+}
+.prose p:last-child,
+.prose ul:last-child,
+.prose ol:last-child,
+.prose pre:last-child {
+  margin-bottom: 0;
+}
+.prose ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.prose ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.prose li + li {
+  margin-top: 0.25rem;
+}
+.prose code {
+  padding: 0.0625rem 0.3125rem;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  font-family: var(--font-mono);
+  font-size: 0.84375rem;
+  overflow-wrap: anywhere;
+}
+.prose pre {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--code-bg);
+}
+.prose pre code {
+  padding: 0;
+  background: none;
+  overflow-wrap: normal;
+}
+
+/* ---- Interactive 2D / Isometric SVG diagrams --------------------------- */
+.viz-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.viz-zone {
+  fill: var(--learn-soft);
+  fill-opacity: var(--opacity-mid);
+  stroke: var(--learn);
+  stroke-width: var(--stroke-thin);
+  stroke-dasharray: var(--dash-zone);
+}
+.viz-zone-label {
+  fill: var(--learn);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.viz-label {
+  fill: var(--foreground);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+.viz-sub {
+  fill: var(--muted-foreground);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+.viz-code {
+  fill: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
+.iso-node {
+  cursor: pointer;
+}
+.iso-top {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: var(--stroke-thin);
+  transition: fill var(--dur-fast) ease-out, stroke var(--dur-fast) ease-out;
+}
+.iso-left {
+  fill: var(--code-bg);
+  stroke: var(--border);
+  stroke-width: var(--stroke-thin);
+}
+.iso-right {
+  fill: var(--muted);
+  stroke: var(--border);
+  stroke-width: var(--stroke-thin);
+}
+.iso-node:hover .iso-top {
+  fill: var(--learn-soft);
+  stroke: var(--learn);
+}
+.iso-node.is-selected .iso-top {
+  stroke: var(--learn);
+  stroke-width: var(--stroke-bold);
+}
+.iso-node.is-defender .iso-top {
+  fill: var(--defender-soft);
+  stroke: var(--defender);
+}
+.iso-node.is-attacker .iso-top {
+  fill: var(--attacker-soft);
+  stroke: var(--attacker);
+}
+.iso-node.is-fail .iso-top {
+  fill: var(--fail-soft);
+  stroke: var(--fail);
+}
+
+.viz-edge {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: var(--stroke-base);
+  stroke-linecap: round;
+}
+.viz-edge-muted {
+  opacity: var(--opacity-subtle);
+}
+.viz-edge-blocked {
+  stroke: var(--fail);
+  stroke-dasharray: var(--dash-zone);
+  opacity: var(--opacity-mid);
+}
+.viz-edge-flow {
+  stroke-width: var(--stroke-bold);
+  stroke-dasharray: var(--dash-flow);
+  animation: viz-stream var(--dur-flow) linear infinite;
+}
+.viz-edge-defender {
+  stroke: var(--defender);
+}
+.viz-edge-attacker {
+  stroke: var(--attacker);
+}
+.viz-edge-learn {
+  stroke: var(--learn);
+}
+.viz-edge-pass {
+  stroke: var(--pass);
+}
+.viz-edge-fail {
+  stroke: var(--fail);
+}
+
+@keyframes viz-stream {
+  from {
+    stroke-dashoffset: var(--dash-offset-flow);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.viz-wall {
+  stroke: var(--border);
+  stroke-width: var(--stroke-bold);
+}
+.viz-wall.is-alert {
+  stroke: var(--fail);
+}
+.viz-badge-bg {
+  fill: var(--muted-foreground);
+}
+.viz-badge-bg.is-fail {
+  fill: var(--fail);
+}
+.viz-badge-bg.is-pass {
+  fill: var(--pass);
+}
+.viz-badge-icon {
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: var(--stroke-base);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.viz-panel-box {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: var(--stroke-base);
+  transition: fill var(--dur-fast) ease-out, stroke var(--dur-fast) ease-out;
+}
+.viz-panel-box.is-pass {
+  fill: var(--pass-soft);
+  stroke: var(--pass);
+}
+.viz-panel-box.is-fail {
+  fill: var(--fail-soft);
+  stroke: var(--fail);
+}
+.viz-panel-box.is-attacker {
+  fill: var(--attacker-soft);
+  stroke: var(--attacker);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viz-edge-flow {
+    animation: none;
+  }
+}

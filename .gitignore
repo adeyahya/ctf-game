@@ -1,2 +1,4 @@
 /bin/
 /data/
+/webui/node_modules/
+/webui/dist/

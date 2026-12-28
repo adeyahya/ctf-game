@@ -1,6 +1,6 @@
 # Design tokens
 
-All UI values live in `webui/static/tokens.css`. `app.css` uses only `var(--…)`.
+All UI values live in `webui/src/styles/tokens.css`. `app.css` uses only `var(--…)`.
 `scripts/check-tokens.sh` (also run by `make check`) fails on raw colours, lengths,
 durations, opacity or inline styles anywhere else.
 

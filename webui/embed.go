@@ -1,4 +1,4 @@
-// Package webui embeds the static UI into the binary.
+// Package webui embeds the built React frontend (webui/dist) into the binary.
 package webui
 
 import (
@@ -6,12 +6,12 @@ import (
 	"io/fs"
 )
 
-//go:embed static
+//go:embed all:dist
 var files embed.FS
 
-// FS returns the UI rooted at static/.
+// FS returns the built UI rooted at dist/.
 func FS() fs.FS {
-	sub, err := fs.Sub(files, "static")
+	sub, err := fs.Sub(files, "dist")
 	if err != nil {
 		panic(err)
 	}

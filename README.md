@@ -11,10 +11,11 @@ files, logs) to complete it. Each level can be played from two sides:
 
 ## Run it
 
-You need Go 1.22+ and Docker.
+You need Go 1.22+, Node 20+, and Docker.
 
 ```sh
-make run              # builds and serves http://127.0.0.1:8080
+make run              # builds React UI + Go binary and serves http://127.0.0.1:8080
+make dev              # runs Go API (:8080) + Vite HMR (:5173) together in one terminal
 ```
 
 Open the UI, pick a level and a role, and press **Start**. The first start of a level
@@ -60,7 +61,7 @@ internal/level/    level.yaml schema and loader
 internal/runtime/  docker compose wrapper
 internal/game/     rules: start, verify, flags, hints, progress (Room > Player > Instance)
 internal/web/      JSON API
-webui/static/      UI (tokens.css holds every design value)
+webui/src/         React + TypeScript UI (styles/tokens.css holds every design value)
 ```
 
 ## Before committing
